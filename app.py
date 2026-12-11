@@ -1,5 +1,7 @@
 """StorageIQ production analytics and explicitly labelled planning scenarios."""
 
+import os
+
 import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -9,6 +11,7 @@ from dashboard.views import (
     competitors, demand, executive, geography, launch, launch_comparables, market_sizing,
     pricing_tracker, procurement, quality, strategy,
 )
+from database.bootstrap import provision_if_missing
 from database.init_db import database_path, validate_database
 
 PAGES = {
@@ -29,17 +32,35 @@ install_styles()
 st.sidebar.title("StorageIQ")
 st.sidebar.caption("India · Portable SSD market intelligence")
 page = st.session_state.get("dashboard_page", "Executive Overview")
-for name in PAGES:
-    if st.sidebar.button(name, key=f"nav_{name}", width="stretch",
-                         type="primary" if name == page else "secondary"):
+secondary_pages = {
+    "Search & Customer Demand": "Geographic Demand Intelligence",
+    "Competitor Intelligence": "Product Pricing Tracker",
+    "Go-to-Market Strategy": "Supplier & Procurement Analysis",
+}
+
+
+def nav_button(container, name):
+    if container.button(name, key=f"nav_{name}", width="stretch",
+                        type="primary" if name == page else "secondary"):
         st.session_state["dashboard_page"] = name
         st.rerun()
 
+
+for name in PAGES:
+    if name in secondary_pages.values():
+        continue
+    nav_button(st.sidebar, name)
+    if name in secondary_pages and page in {name, secondary_pages[name]}:
+        nav_button(st.sidebar, secondary_pages[name])
+
 page_heading(page, PAGES[page])
 try:
-    validate_database(database_path())
-    tables, products, prices = load_market(database_path())
-except (ValueError, SQLAlchemyError):
+    path = database_path()
+    if "STORAGEIQ_DB_PATH" not in os.environ:
+        provision_if_missing(path)
+    validate_database(path)
+    tables, products, prices = load_market(path)
+except (OSError, ValueError, SQLAlchemyError):
     st.error("Database unavailable or invalid. Run `python -m database.init_db` and reload.")
     st.stop()
 
@@ -77,6 +98,6 @@ elif page == "Launch Economics":
     launch(prices)
 elif page == "Go-to-Market Strategy":
     scenario, capacity, tier = st.session_state.get("saved_launch_result", (None, 500, None))
-    strategy(scenario, launch_comparables(prices, capacity, tier), capacity)
+    strategy(scenario, launch_comparables(prices, capacity, tier), capacity, prices)
 elif page == "Sources & Data Quality":
     quality(tables, excluded)

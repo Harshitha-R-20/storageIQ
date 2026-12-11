@@ -63,3 +63,29 @@ After installing dependencies, these commands import the original exports and re
 ```
 
 A full rebuild yields 1,677 research observations, 16 retail observations, and 42 catalog SKUs. Both original Top/Rising file pairs are retained, and the Trends importer skips byte-identical exports.
+
+## Business question and current findings
+
+StorageIQ evaluates whether a portable SSD launch in India can achieve a defensible price, adequate contribution margin, and acceptable cash payback. Python and Pandas calculate the metrics, SQLite and SQLAlchemy preserve provenance, Streamlit serves the dashboard, Plotly renders charts, and pytest validates the model and imports.
+
+The current dataset has 1,522 Google Trends proxy rows, 155 Ahrefs estimate rows, 42 exact-SKU specifications, and 16 dated retail offers. The current offers provide no verified in-stock price anchor. Addressable-market and profitability outputs are editable planning scenarios. See the [data quality audit](DATA_AUDIT.md), [methodology and formulas](docs/methodology.md), and [retail collection checklist](RETAIL_MANUAL_CHECKLIST.md).
+
+## Consolidated retail intake
+
+Download [the exact CSV header](templates/retail_intake.csv). Keep the listed column order. Use the exact catalog `brand`, manufacturer `sku` and decimal `capacity_gb`. The `product_category` must be `PORTABLE_EXTERNAL_SSD` after you independently verify the listing category. Import a reviewed catalog record first if the SKU is missing. Use Amazon India, Flipkart, Croma, Reliance Digital or Vedant Computers as `publisher`. Amazon is accepted as an alias. Use canonical HTTPS product URLs, collection dates in YYYY-MM-DD, and positive listed INR prices without currency symbols or commas. Strip referral path suffixes in Amazon URLs; the canonical `/dp/ASIN` form is supported. Provide the marketplace seller. Leave warranty months blank if unknown and use `UNKNOWN` for missing stock or GST basis.
+
+```bash
+.venv/bin/python -m collectors.retail_intake /path/to/consolidated-retail.csv > /tmp/retail-review.json
+.venv/bin/python -m collectors.retail_intake /path/to/consolidated-retail.csv --apply
+```
+
+The first command reports accepted rows, duplicates, and line-numbered rejections without committing data. Apply commits only when no row is rejected. The duplicate check compares exact SKU, retailer, seller and date across the existing database and the incoming batch. Different dates retain history. Changed same-day facts are flagged for manual reconciliation. MDComputers and unverified product categories are excluded. The 79 candidates are pending delivery.
+
+## Deploy on Streamlit Community Cloud
+
+1. In Streamlit Community Cloud, connect a GitHub account with access to this repository. Keep deployment access aligned with the private research repository.
+2. Choose `Harshitha-R-20/storageIQ`, branch `storageiq-portfolio`, main file `app.py`, and Python 3.12 in advanced settings.
+3. Deploy using the checked-in `requirements.txt` and `.streamlit/config.toml`. Leave `STORAGEIQ_DB_PATH` unset for the default startup behavior. A fresh checkout builds its SQLite evidence from the bundled CSVs. An existing database is preserved.
+4. Check **Sources & Data Quality** for the expected counts. Streamlit Community Cloud local disk can be replaced at redeploy, so keep durable research as reviewed source files or in a separately managed database. This repository publishes no credentials or database binaries.
+
+For a local preflight of a clean evidence build, run `.venv/bin/python -m database.bootstrap --db /tmp/storageiq-deploy.sqlite3` and `.venv/bin/python -m database.init_db --db /tmp/storageiq-deploy.sqlite3 --validate`.

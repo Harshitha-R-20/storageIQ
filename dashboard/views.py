@@ -13,7 +13,7 @@ from analytics.market import (
 from analytics.demand import aggregate_interest, seasonality
 from collectors.ahrefs import METHODOLOGY as AHREFS_METHODOLOGY
 from collectors.trends import KEYWORD_GROUPS, trends_link
-from dashboard.style import kpis
+from dashboard.style import csv_download, kpis
 from finance.launch import LaunchInputs, evaluate, scenario_comparison, sensitivity
 from forecasting.scenarios import market_projection
 
@@ -65,7 +65,9 @@ def competitors(products, prices, basis):
         st.info("Catalog coverage is unavailable. Load verified portable external SSD product records.")
         return
     st.caption("Assortment share counts catalog SKUs. Retail listing share counts distinct observed SKU, retailer and seller combinations. Both are coverage proxies. Sales market share remains unavailable.")
-    st.dataframe(competitor_summary(products, prices), hide_index=True)
+    benchmark = competitor_summary(products, prices)
+    st.dataframe(benchmark, hide_index=True)
+    csv_download("Download benchmark CSV", benchmark, "storageiq-brand-benchmark.csv")
     assortment = products.groupby(["brand", "capacity_gb"], as_index=False).size()
     assortment["Capacity"] = assortment["capacity_gb"].map(lambda size: f"{size:,} GB")
     st.plotly_chart(px.bar(assortment, x="brand", y="size", color="Capacity",
@@ -156,6 +158,7 @@ def pricing_tracker(prices, basis):
     st.dataframe(history[["retailer", "seller", "collected_on", "price_inr", "inr_per_gb", "availability",
                           "gst_basis", "offer_warranty_months", "source_url"]], hide_index=True)
     st.caption("Historical observations include out-of-stock offers. A date with no observation is a gap.")
+    csv_download("Download filtered prices CSV", observed, "storageiq-listing-prices.csv")
     provenance(observed)
 
 
@@ -257,6 +260,7 @@ def ahrefs_panel(rows):
     st.dataframe(subset[["keyword", "threshold", "difficulty", "seed_keywords", "capacity", "brand", "model",
                          "purchase_intent", "use_case", "updated_as_reported", "country_as_reported",
                          "geographic_scope", "source_url", "collected_on", "classification"]], hide_index=True)
+    csv_download("Download filtered keyword CSV", subset.drop(columns="fingerprint"), "storageiq-keyword-thresholds.csv")
     st.caption(AHREFS_METHODOLOGY)
 
 
@@ -377,6 +381,7 @@ def market_sizing(tables):
                             render_mode="svg", title="Attainable units under each planning scenario"))
     st.caption("FORECAST from assumptions. Projections do not establish historical sales or revenue.")
     st.dataframe(forecast, hide_index=True)
+    csv_download("Download TAM/SAM/SOM CSV", forecast, "storageiq-scenario-market-sizing.csv")
 
 
 def procurement(tables):
@@ -463,6 +468,8 @@ def launch(prices):
     result = evaluate(inputs)
     margin = lambda value: f"{rupees(value)} ({value / result['net_price']:.1%})"
     kpis([
+        ("Net selling price / unit", rupees(result["net_price"])),
+        ("Landed COGS / unit", rupees(result["landed"])),
         ("Gross margin / unit", margin(result["gross"])),
         ("Contribution / unit", margin(result["contribution"])),
         ("Monthly operating profit", rupees(result["operating_monthly"])),
@@ -482,6 +489,7 @@ def launch(prices):
     st.plotly_chart(px.line(pd.DataFrame(cash_flows), x="Year", y="Cumulative INR", color="Scenario",
                             markers=True, render_mode="svg", title="Five-year cumulative cash flow"))
     st.dataframe(comparisons, hide_index=True)
+    csv_download("Download scenario cash flows CSV", pd.DataFrame(cash_flows), "storageiq-scenario-cash-flows.csv")
     with st.expander("Base case annual cash flow"):
         st.dataframe(result["years"], hide_index=True)
     st.caption("Sensitivity changes one input at a time by ±10%.")
@@ -489,7 +497,15 @@ def launch(prices):
     st.session_state["saved_launch_result"] = ((inputs, result), capacity, tier)
 
 
-def strategy(scenario, comparable, capacity):
+def strategy(scenario, comparable, capacity, prices=None):
+    if prices is not None and len(prices):
+        observed = prices[prices["classification"].eq("ACTUAL")]
+        coverage = observed.groupby("capacity_gb")["product_id"].nunique().sort_index()
+        if len(coverage):
+            priority = int(coverage.idxmax())
+            st.write(f"Benchmark {priority:,} GB first. It has the most SKUs with recorded retail prices "
+                     f"under the current filters ({coverage.loc[priority]}). Validate current stock before pricing.")
+
     st.caption("Customer and channel hypotheses require primary research. Test creator and mobile-work use cases, evaluate marketplace and specialist channels, and request documented quotes from authorized distributors.")
     if scenario is None:
         st.info("Decision unavailable. Complete the Launch Economics assumptions.")
@@ -497,8 +513,8 @@ def strategy(scenario, comparable, capacity):
     inputs, result = scenario
     if result["contribution"] <= 0 or result["operating_monthly"] < 0:
         st.warning("No-go under the current assumptions. Positive contribution and nonnegative monthly operating profit are required.")
-    elif len(comparable) < 3 or result["payback_months"] is None or result["payback_months"] > 36:
-        st.info("Pilot recommended. A conditional go requires at least three comparable listings and modelled payback within 36 months.")
+    elif comparable["retailer"].nunique() < 3 or result["payback_months"] is None or result["payback_months"] > 36:
+        st.info("Pilot recommended. A conditional go requires comparable offers from at least three independent retailers and modelled payback within 36 months.")
     elif inputs.selling_price > comparable["price_inr"].median():
         st.info("Pilot recommended. The price exceeds the median comparable listing. Validate willingness to pay before scaling.")
     else:
@@ -519,7 +535,19 @@ def quality(tables, excluded):
     st.subheader("Source registry")
     st.dataframe(tables["sources"][["name", "homepage_url"]], hide_index=True)
     st.subheader("Validation and coverage")
-    st.json(audit, expanded=False)
+    classification = pd.DataFrame(list(audit["linked_fact_classifications"].items()),
+                                  columns=["Classification", "Rows with evidence"])
+    st.dataframe(classification, hide_index=True)
+    missing = pd.DataFrame(
+        [(table, field, count) for table, fields in audit["missing"].items() for field, count in fields.items()
+         if count and table in {"products", "retail_observations", "search_demand", "trends_region_shares",
+                                "trends_queries", "ahrefs_keyword_observations"}],
+        columns=["Dataset", "Field", "Missing or censored rows"],
+    )
+    with st.expander("Missing values and detailed checks"):
+        st.dataframe(missing, hide_index=True)
+        st.json(audit, expanded=False)
+    csv_download("Download missing-value audit CSV", missing, "storageiq-missing-values.csv")
     st.caption("URL count checks syntax. The audit retains historical price observations and flags exact repeated payloads without changing production data.")
     if len(excluded):
         st.dataframe(excluded[["brand", "model", "sku", "source_url"]], hide_index=True)

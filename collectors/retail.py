@@ -97,7 +97,7 @@ def catalog_row(connection, row):
     return 1
 
 
-def retail_row(connection, row):
+def retail_row(connection, row, *, methodology=None):
     product = connection.exec_driver_sql(
         "SELECT p.id FROM products p JOIN brands b ON p.brand_id=b.id WHERE b.name=? AND p.sku=?",
         (row["brand"], row["sku"]),
@@ -111,11 +111,10 @@ def retail_row(connection, row):
     fields = (price_paise(row["price_inr"]), row["gst_basis"], row["availability"], whole(row["warranty_months"]))
     connection.exec_driver_sql("INSERT OR IGNORE INTO retailers (name) VALUES (?)", (row["publisher"],))
     retailer = connection.exec_driver_sql("SELECT id FROM retailers WHERE name=?", (row["publisher"],)).scalar_one()
-    methodology = RETAIL_METHOD
-    if row["publisher"] == "Croma":
+    if methodology is None and row["publisher"] == "Croma":
         methodology = ("Manually reviewed public Croma PDP server-rendered listed selling-price field. "
                        "INR. No delivery PIN used. Stock and GST basis unverified.")
-    keys = (product.id, retailer, row["seller"], evidence(connection, row, methodology))
+    keys = (product.id, retailer, row["seller"], evidence(connection, row, methodology or RETAIL_METHOD))
     existing = connection.exec_driver_sql(
         """SELECT price_paise,gst_basis,availability,warranty_months FROM retail_observations
            WHERE product_id=? AND retailer_id=? AND seller=? AND evidence_id=?""", keys

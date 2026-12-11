@@ -35,3 +35,15 @@ def kpis(values):
         for label, value in values
     ]
     st.html(f'<div class="si-grid">{"".join(cards)}</div>')
+
+
+def csv_download(label, frame, filename):
+    """Export a filtered analytical table while neutralizing spreadsheet formulas."""
+    safe = frame.copy()
+    for column in safe.select_dtypes(include=["object", "string"]).columns:
+        safe[column] = safe[column].map(
+            lambda value: "'" + value if isinstance(value, str)
+            and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else value
+        )
+    st.download_button(label, safe.to_csv(index=False), file_name=filename, mime="text/csv",
+                       on_click="ignore")
