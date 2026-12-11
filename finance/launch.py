@@ -26,7 +26,9 @@ def evaluate(inputs):
     net_price = inputs.selling_price / (1 + inputs.gst)
     landed = inputs.procurement * (1 + inputs.duty)
     gross = net_price - landed
-    contribution = gross - net_price * (inputs.channel_fee + inputs.warranty) - inputs.logistics - inputs.marketing
+    channel_cost = net_price * inputs.channel_fee
+    warranty_cost = net_price * inputs.warranty
+    contribution = gross - channel_cost - warranty_cost - inputs.logistics - inputs.marketing
     operating_monthly = contribution * inputs.monthly_units - inputs.fixed_monthly
     break_even = ceil(inputs.fixed_monthly / contribution) if contribution > 0 else None
     inventory = ceil(inputs.monthly_units * inputs.inventory_months)
@@ -34,7 +36,7 @@ def evaluate(inputs):
     initial = working_capital + inputs.startup_cost
     cumulative = -initial
     previous_capital = working_capital
-    payback = 0.0 if initial == 0 else None
+    payback = None
     rows = []
     for offset, year in enumerate(range(2027, 2032)):
         monthly_units = inputs.monthly_units * (1 + inputs.growth) ** offset
@@ -42,7 +44,7 @@ def evaluate(inputs):
                    + monthly_units * inputs.receivable_months * net_price)
         operating = 12 * (monthly_units * contribution - inputs.fixed_monthly)
         cash = operating - (capital - previous_capital)
-        if payback is None and cumulative < 0 <= cumulative + cash:
+        if initial > 0 and payback is None and cumulative < 0 <= cumulative + cash:
             payback = 12 * (offset - cumulative / cash)
         cumulative += cash
         previous_capital = capital
@@ -52,6 +54,7 @@ def evaluate(inputs):
         "net_price": net_price, "landed": landed, "gross": gross, "contribution": contribution,
         "operating_monthly": operating_monthly, "break_even": break_even, "inventory": inventory,
         "working_capital": working_capital, "initial": initial, "roi": cumulative / initial if initial else None,
+        "channel_cost": channel_cost, "warranty_cost": warranty_cost,
         "payback_months": payback, "years": rows,
     }
 
@@ -66,7 +69,8 @@ def sensitivity(inputs):
             result = evaluate(replace(inputs, **{field: value}))
             rows.append({"Input": field, "Change": change, "Contribution INR": result["contribution"],
                          "Monthly operating profit INR": result["operating_monthly"],
-                         "Five-year ROI": result["roi"]})
+                         "Five-year ROI": result["roi"], "Break-even units": result["break_even"],
+                         "Payback months": result["payback_months"]})
     return rows
 
 

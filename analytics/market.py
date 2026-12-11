@@ -155,3 +155,18 @@ def price_positioning(observed):
     result.loc[comparable & result["price_inr"].le(low), "segment"] = "Budget"
     result.loc[comparable & result["price_inr"].ge(high), "segment"] = "Premium"
     return result
+
+
+def retailer_benchmark(observed):
+    """Summarize comparable listed offers by retailer, capacity and exact rated speeds."""
+    tiers = observed["read_mbps"].notna() & observed["write_mbps"].notna()
+    rows = observed.assign(performance_tier="Unspecified")
+    rows.loc[tiers, "performance_tier"] = rows.loc[tiers].apply(
+        lambda row: f"{row['read_mbps']:g} / {row['write_mbps']:g} MB/s", axis=1
+    )
+    return rows.groupby(["capacity_gb", "performance_tier", "retailer", "gst_basis"], as_index=False).agg(
+        offers=("id", "size"), distinct_skus=("product_id", "nunique"),
+        median_price_inr=("price_inr", "median"),
+        min_price_inr=("price_inr", "min"), max_price_inr=("price_inr", "max"),
+        median_inr_per_gb=("inr_per_gb", "median"),
+    )

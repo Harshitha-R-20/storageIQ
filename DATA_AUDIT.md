@@ -1,6 +1,12 @@
 # StorageIQ data audit
 
-## Workspace and reconciliation
+## Current portfolio release
+
+The frozen snapshot has 1,677 demand observations (1,522 Google Trends and 155 Ahrefs), 30 retail offers, 51 exact SKUs and 60 unresolved candidate transcriptions. The offer sample spans three retailers on one collection date: 14 Reliance Digital, nine Vedant Computers and seven Croma. All 30 GST bases are unknown. Twenty-one stock readings are unknown and nine are out of stock. There are zero verified in-stock, GST-inclusive launch-price anchors, and zero supplier quotations.
+
+The sample median is ₹17,999 per listed offer and ₹16.72 per GB. There are 17 offers at 1 TB, 11 at 2 TB and one each at 500 GB and 4 TB. Retailer and performance-tier comparisons are descriptive and often sparse. No dataset was added or changed for this release.
+
+## Workspace and historical reconciliation
 
 The mounted production SQLite database had zero rows before these imports. The previously reported production instance with 2,089 rows was not accessible from this workspace. A SQLite backup was made before migration. Schema v3 adds tables without replacing catalog, price, or demand records.
 
@@ -31,7 +37,7 @@ Nine dated Vedant Computers offer observations all showed out-of-stock and unkno
 
 The follow-up Croma pilot added seven December 11, 2026 PDP selling-price observations and four retailer-sourced specifications. Croma prices come from each public product page's server-rendered selling-price field. Delivery stock depends on location and no PIN was selected. Both stock and GST basis are unknown. Where the retailer provides ambiguous transfer units, the normalized speed is left blank. Warranty for each offer is retained separately from the manufacturer's specification.
 
-Current coverage is 42 catalog SKUs across four brands, 16 dated retail rows across two retailers, 1,522 Trends rows and 155 Ahrefs rows. The earlier nine Vedant listings are out of stock. All seven Croma stock readings are unknown. There are zero qualified current purchase-price anchors in this sample and no recorded supplier quotes. The 400-offer and 100-SKU targets remain open. The original 1,677 search observations remain intact.
+At that stage coverage was 42 catalog SKUs across four brands and 16 dated retail rows across two retailers, 1,522 Trends rows and 155 Ahrefs rows. The earlier nine Vedant listings are out of stock. All seven Croma stock readings are unknown. There are zero qualified current purchase-price anchors in this sample and no recorded supplier quotes. The 400-offer and 100-SKU targets remain open. The original 1,677 search observations remain intact.
 
 ## Integration readiness audit
 
@@ -54,7 +60,7 @@ One calculation safeguard was tightened during the audit. A conditional launch r
 
 ### Phase 2 staging status
 
-The consolidated candidate file has not arrived. The reported source queue is 25 Amazon India, 24 Flipkart, seven Croma and 23 Reliance Digital candidates. No candidate rows were reviewed or imported. Existing retail coverage is still 16 observations across two retailers, with seven Croma and nine Vedant Computers listings. The 1,677 existing search observations and 42 exact catalog SKUs remain intact. All existing retail GST bases are unknown. Seven stock statuses are unknown and nine are out of stock, leaving no verified launch price anchor.
+At the time of the staging test, the consolidated candidate file had not arrived. The reported source queue is 25 Amazon India, 24 Flipkart, seven Croma and 23 Reliance Digital candidates. No candidate rows were reviewed or imported. Existing retail coverage is still 16 observations across two retailers, with seven Croma and nine Vedant Computers listings. The 1,677 existing search observations and 42 exact catalog SKUs remain intact. All existing retail GST bases are unknown. Seven stock statuses are unknown and nine are out of stock, leaving no verified launch price anchor.
 
 ### Results for the 81-candidate master
 

@@ -8,7 +8,7 @@ import streamlit as st
 
 from analytics.market import (
     audit_tables, competitor_summary, filter_catalog, latest_offers, observed_prices,
-    overview, price_positioning, price_review,
+    overview, price_positioning, price_review, retailer_benchmark,
 )
 from analytics.demand import aggregate_interest, seasonality
 from collectors.ahrefs import METHODOLOGY as AHREFS_METHODOLOGY
@@ -19,6 +19,9 @@ from finance.launch import LaunchInputs, evaluate, scenario_comparison, sensitiv
 from forecasting.scenarios import market_projection
 
 UNAVAILABLE = "Unavailable"
+BRAND_COLORS = {"HP": "#67AFFF", "Kingston": "#FC9C75", "Samsung": "#61D8BF",
+                "SanDisk": "#D3A6FF", "WD": "#F5CA74"}
+SCENARIO_COLORS = {"Conservative": "#FC9C75", "Base": "#67AFFF", "Optimistic": "#61D8BF"}
 
 
 def rupees(value):
@@ -38,7 +41,12 @@ def executive(products, prices, tables, basis):
     values = overview(products, prices, basis)
     availability = (f"{values['in_stock']} / {values['stock_coverage']} SKUs"
                     if values["stock_coverage"] else UNAVAILABLE)
-    dates = f"{values['first']} to {values['last']}" if values["retail_rows"] else UNAVAILABLE
+    dates = UNAVAILABLE
+    if values["retail_rows"]:
+        dates = pd.Timestamp(values["first"]).strftime("%d %b %Y")
+        if values["first"] != values["last"]:
+            dates += f" to {pd.Timestamp(values['last']):%d %b %Y}"
+    trends_count = sum(len(tables[name]) for name in ("search_demand", "trends_region_shares", "trends_queries"))
     successful = tables["refresh_runs"].query("status == 'SUCCESS' and rows_added > 0")
     kpis([
         ("Unique brands", values["brands"]), ("Unique SKUs", values["skus"]),
@@ -47,6 +55,8 @@ def executive(products, prices, tables, basis):
         ("Median observed price / GB", rupees(values["median_per_gb"])),
         ("In-stock availability", availability), ("Retail observations", values["retail_rows"]),
         ("Retail collection coverage", dates),
+        ("Google Trends proxy rows", trends_count),
+        ("Ahrefs keyword estimates", len(tables["ahrefs_keyword_observations"])),
         ("Last refresh (UTC)", pd.Timestamp(successful["finished_at"].max()).strftime("%d %b %Y, %H:%M") if len(successful) else UNAVAILABLE),
     ])
     st.caption(f"Catalog and retail coverage are observed records. Price calculations use ACTUAL rows with {basis.lower()} GST basis. Availability uses latest dated listings per seller, retailer and SKU. Conflicting latest records are excluded.")
@@ -80,22 +90,36 @@ def competitors(products, prices, basis):
     elif basis == "UNKNOWN":
         st.warning("GST treatment is unverified for these offers. Use the values as listed-price evidence only.")
     if len(observed):
-        observed["capacity"] = observed["capacity_gb"].astype(str) + " GB"
-        st.plotly_chart(px.box(observed, x="capacity", y="price_inr", color="brand",
-                              labels={"price_inr": "Observed price (INR)", "capacity": "Capacity"}))
-        historical = observed.groupby(["capacity_gb", "read_mbps", "write_mbps", "brand"])["price_inr"].agg(
-            observations="size", median_inr="median", average_inr="mean"
-        )
-        if len(historical):
-            st.caption("Price competitiveness compares identical capacity and advertised read/write speed cohorts.")
-            st.dataframe(historical.reset_index(), hide_index=True)
+        retailers = sorted(observed["retailer"].unique())
+        included = st.multiselect("Benchmark retailers", retailers, default=retailers)
+        observed = observed[observed["retailer"].isin(included)].copy()
+        st.caption(f"{len(observed):,} listed-price observations across {observed['retailer'].nunique()} selected "
+                   "retailers. This is a small, single-day release sample. Stock and GST coverage limit comparisons.")
+    if len(observed):
+        observed["capacity"] = observed["capacity_gb"].map(lambda size: f"{size:,} GB")
+        capacity_order = [f"{size:,} GB" for size in sorted(observed["capacity_gb"].unique())]
+        st.plotly_chart(px.box(observed, x="capacity", y="price_inr", color="brand", points="all",
+                              category_orders={"capacity": capacity_order}, color_discrete_map=BRAND_COLORS,
+                              hover_data=["sku", "retailer", "availability"],
+                              labels={"price_inr": "Listed price (INR)", "capacity": "Capacity"}))
+        historical = retailer_benchmark(observed)
+        st.subheader("Retailer benchmark by capacity and rated speed")
+        st.caption("Performance tier uses the exact rated read / write pair. Unspecified tiers retain rows with missing speeds. "
+                   "Each row reports the sample size and median price per GB on the selected GST basis.")
+        st.dataframe(historical, hide_index=True, column_config={
+            "median_inr_per_gb": st.column_config.NumberColumn("Median INR/GB", format="%.2f"),
+            "median_price_inr": st.column_config.NumberColumn("Median price (INR)", format="%.2f"),
+        })
+        csv_download("Download retailer benchmark CSV", historical, "storageiq-retailer-benchmark.csv")
         with_speed = observed.melt(id_vars=["sku", "brand", "capacity", "price_inr"],
                                    value_vars=["read_mbps", "write_mbps"], var_name="Speed measure",
                                    value_name="Advertised MB/s").dropna(subset=["Advertised MB/s"])
         if not with_speed.empty:
             st.plotly_chart(px.scatter(with_speed, x="Advertised MB/s", y="price_inr", color="brand",
-                                      facet_col="Speed measure", hover_data=["sku", "capacity"]))
-        current = observed_prices(latest_offers(prices[prices["classification"].eq("ACTUAL")]), basis)
+                                      facet_col="Speed measure", render_mode="svg", color_discrete_map=BRAND_COLORS,
+                                      hover_data=["sku", "capacity"]))
+        selected_prices = prices[prices["classification"].eq("ACTUAL") & prices["retailer"].isin(included)]
+        current = observed_prices(latest_offers(selected_prices), basis)
         current = current[current["availability"].eq("IN_STOCK")]
         if len(current):
             st.caption("Latest known in-stock offers, ordered by price within each SKU. Verify listing freshness before purchase.")
@@ -152,14 +176,20 @@ def pricing_tracker(prices, basis):
     options = sorted(observed["sku"].unique())
     sku = st.selectbox("Exact SKU", options)
     history = observed[observed["sku"].eq(sku)].sort_values("collected_on")
-    history = history.assign(listing=history["retailer"] + " · " + history["seller"])
-    st.plotly_chart(px.line(history, x="collected_on", y="price_inr", color="listing", markers=True,
-                            render_mode="svg", hover_data=["availability", "gst_basis"],
-                            labels={"price_inr": "Listed INR", "collected_on": "Collection date"}))
+    if history["collected_on"].nunique() == 1:
+        st.plotly_chart(px.scatter(history, x="retailer", y="price_inr", color="availability", render_mode="svg",
+                                    hover_data=["seller", "collected_on", "gst_basis", "inr_per_gb"],
+                                    labels={"price_inr": "Listed INR", "retailer": "Retailer"}))
+    else:
+        history = history.assign(listing=history["retailer"] + " · " + history["seller"])
+        st.plotly_chart(px.line(history, x="collected_on", y="price_inr", color="listing", markers=True,
+                                render_mode="svg", hover_data=["availability", "gst_basis"],
+                                labels={"price_inr": "Listed INR", "collected_on": "Collection date"}))
     st.dataframe(history[["retailer", "seller", "collected_on", "price_inr", "inr_per_gb", "availability",
                           "gst_basis", "offer_warranty_months", "source_url"]], hide_index=True)
     st.caption("Historical observations include out-of-stock offers. A date with no observation is a gap.")
-    csv_download("Download filtered prices CSV", observed, "storageiq-listing-prices.csv")
+    csv_download("Download selected SKU CSV", history, "storageiq-selected-sku-prices.csv")
+    csv_download("Download all filtered offers CSV", observed, "storageiq-listing-prices.csv")
     provenance(observed)
 
 
@@ -360,12 +390,14 @@ def market_sizing(tables):
     else:
         st.info("Verified historical India portable external SSD market size is unavailable in this database.")
     st.caption("ASSUMPTION inputs. Annual TAM units = eligible buyers × annual purchase probability × units per buyer. SAM applies a reachable fraction and SOM applies an attainable share of SAM. Revenue uses the entered GST-exclusive price.")
-    buyers = st.number_input("Eligible India buyers in 2027", min_value=0, value=0)
-    purchase = st.number_input("Annual purchase probability (%)", 0.0, 100.0, 0.0) / 100
-    units = st.number_input("Units per purchasing buyer", min_value=1.0, value=1.0)
-    price = st.number_input("Market scenario price ex GST (INR)", min_value=0.0, value=0.0)
-    reachable = st.number_input("Share of TAM reachable (%)", 0.0, 100.0, 0.0) / 100
-    capture = st.number_input("Share of SAM attainable (%)", 0.0, 100.0, 0.0) / 100
+    with st.expander("Editable market assumptions", expanded=True):
+        left, middle, right = st.columns(3)
+        buyers = left.number_input("Eligible India buyers in 2027", min_value=0, value=0)
+        purchase = middle.number_input("Annual purchase probability (%)", 0.0, 100.0, 0.0) / 100
+        units = right.number_input("Units per purchasing buyer", min_value=1.0, value=1.0)
+        price = left.number_input("Market scenario price ex GST (INR)", min_value=0.0, value=0.0)
+        reachable = middle.number_input("Share of TAM reachable (%)", 0.0, 100.0, 0.0) / 100
+        capture = right.number_input("Share of SAM attainable (%)", 0.0, 100.0, 0.0) / 100
     projections = []
     for label, default in (("Conservative", -5.0), ("Base", 0.0), ("Optimistic", 5.0)):
         growth = st.number_input(f"{label} annual growth assumption (%)", -100.0, 100.0, default) / 100
@@ -379,8 +411,11 @@ def market_sizing(tables):
 
     forecast = pd.DataFrame(projections)
     st.plotly_chart(px.line(forecast, x="Year", y="SOM units", color="Scenario", markers=True,
-                            render_mode="svg", title="Attainable units under each planning scenario"))
+                            render_mode="svg", color_discrete_map=SCENARIO_COLORS,
+                            title="Attainable units under each planning scenario"))
     st.caption("FORECAST from assumptions. Projections do not establish historical sales or revenue.")
+    base = forecast.loc[forecast["Scenario"].eq("Base")].iloc[0]
+    kpis([(f"2027 base {scope}", f"{base[f'{scope} units']:,.1f} units") for scope in ("TAM", "SAM", "SOM")])
     st.dataframe(forecast, hide_index=True)
     csv_download("Download TAM/SAM/SOM CSV", forecast, "storageiq-scenario-market-sizing.csv")
 
@@ -452,7 +487,7 @@ def launch(prices):
     inputs = LaunchInputs(
         amount("Selling price incl. GST (INR)", "price"), rate("GST (%)", "gst"),
         amount("Procurement per unit (INR)", "procurement"), rate("Effective import duty (%)", "duty"),
-        rate("Channel fee on net sales (%)", "channel"), amount("Logistics per unit (INR)", "logistics"),
+        rate("Marketplace / channel fee on net sales (%)", "channel"), amount("Logistics per unit (INR)", "logistics"),
         amount("Marketing per unit (INR)", "marketing"), rate("Warranty reserve on net sales (%)", "warranty"),
         amount("Monthly fixed operating expenses (INR)", "fixed"),
         st.number_input("Monthly unit sales assumption", min_value=0, value=0, key="launch_units"),
@@ -477,7 +512,7 @@ def launch(prices):
         ("Break-even units / month", result["break_even"] if result["break_even"] is not None else "Unreachable"),
         ("Inventory units", result["inventory"]), ("Working capital", rupees(result["working_capital"])),
         ("Five-year cash ROI", f"{result['roi']:.1%}" if result["roi"] is not None else UNAVAILABLE),
-        ("Payback", f"{result['payback_months']:.1f} months" if result["payback_months"] is not None else "Outside horizon"),
+        ("Payback", f"{result['payback_months']:.1f} months" if result["payback_months"] is not None else ("No initial investment" if not result["initial"] else "Outside horizon")),
     ])
     st.caption("FORECAST from assumptions. Pre-income-tax, unlevered cash flow. Working capital covers inventory and receivables and remains invested at the end of the horizon.")
     import plotly.express as px
@@ -488,13 +523,24 @@ def launch(prices):
         swing = st.slider("Price, procurement and volume variation (%)", 0, 50, 10) / 100
     comparisons, cash_flows = scenario_comparison(inputs, swing)
     st.plotly_chart(px.line(pd.DataFrame(cash_flows), x="Year", y="Cumulative INR", color="Scenario",
-                            markers=True, render_mode="svg", title="Five-year cumulative cash flow"))
+                            markers=True, render_mode="svg", color_discrete_map=SCENARIO_COLORS,
+                            title="Five-year cumulative cash flow"))
     st.dataframe(comparisons, hide_index=True)
     csv_download("Download scenario cash flows CSV", pd.DataFrame(cash_flows), "storageiq-scenario-cash-flows.csv")
     with st.expander("Base case annual cash flow"):
         st.dataframe(result["years"], hide_index=True)
-    st.caption("Sensitivity changes one input at a time by ±10%.")
-    st.dataframe(sensitivity(inputs), hide_index=True)
+    with st.expander("Unit economics and sensitivity"):
+        unit_costs = pd.DataFrame([
+            ("Net selling price", result["net_price"]), ("Landed COGS", result["landed"]),
+            ("Marketplace / channel fee", result["channel_cost"]), ("Warranty reserve", result["warranty_cost"]),
+            ("Logistics", inputs.logistics), ("Marketing", inputs.marketing),
+            ("Contribution after variable costs", result["contribution"]),
+        ], columns=["Item", "INR per unit"])
+        st.dataframe(unit_costs, hide_index=True)
+        st.caption("Sensitivity varies one assumption at a time by ±10%.")
+        stress = pd.DataFrame(sensitivity(inputs))
+        st.dataframe(stress, hide_index=True)
+        csv_download("Download sensitivity CSV", stress, "storageiq-launch-sensitivity.csv")
     st.session_state["saved_launch_result"] = ((inputs, result), capacity, tier)
 
 
@@ -509,7 +555,10 @@ def strategy(scenario, comparable, capacity, prices=None):
 
     st.caption("Customer and channel hypotheses require primary research. Test creator and mobile-work use cases, evaluate marketplace and specialist channels, and request documented quotes from authorized distributors.")
     if scenario is None:
-        st.info("Decision unavailable. Complete the Launch Economics assumptions.")
+        st.info("Recommendation: run a validation pilot before committing inventory. Enter launch assumptions to test the financial conditions.")
+        st.write("Investment evidence required: comparable in-stock GST-inclusive prices from independent retailers, "
+                 "written supplier quotations with landed costs and warranty terms, and a paid demand test with "
+                 "conversion, returns, and customer acquisition cost.")
         return
     inputs, result = scenario
     if result["contribution"] <= 0 or result["operating_monthly"] < 0:
@@ -524,6 +573,8 @@ def strategy(scenario, comparable, capacity, prices=None):
         st.write(f"{capacity:,} GB comparable observed offer range: "
                  f"{rupees(comparable['price_inr'].min())}–{rupees(comparable['price_inr'].max())}.")
     provenance(comparable)
+    st.caption("Before investing, verify supplier quotes, compliance, cash needs and repeatable paid demand. "
+               "The release listings describe observed offers and provide no qualified launch-price anchor.")
 
 
 def quality(tables, excluded):
