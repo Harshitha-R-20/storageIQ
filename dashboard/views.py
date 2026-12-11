@@ -14,6 +14,7 @@ from analytics.demand import aggregate_interest, seasonality
 from collectors.ahrefs import METHODOLOGY as AHREFS_METHODOLOGY
 from collectors.trends import KEYWORD_GROUPS, trends_link
 from dashboard.style import csv_download, kpis
+from database.init_db import ROOT
 from finance.launch import LaunchInputs, evaluate, scenario_comparison, sensitivity
 from forecasting.scenarios import market_projection
 
@@ -532,6 +533,16 @@ def quality(tables, excluded):
     kpis([("Catalog SKUs", counts["products"]), ("Retail offers", counts["retail_observations"]),
           ("Google Trends rows", counts["search_demand"] + counts["trends_queries"] + counts["trends_region_shares"]),
           ("Ahrefs threshold rows", counts["ahrefs_keyword_observations"])])
+    master = ROOT / "data" / "review" / "retail_master_disposition.csv"
+    if master.is_file():
+        reconciliation = pd.read_csv(master, keep_default_na=False)
+        st.subheader("Retail candidate reconciliation")
+        st.caption("Review status for the 81 submitted transcriptions. Screenshot prices remain staging evidence.")
+        totals = reconciliation["status"].value_counts().rename_axis("Review status").reset_index(name="Candidates")
+        st.dataframe(totals, hide_index=True)
+        status = st.selectbox("Review status", ["All", *sorted(reconciliation["status"].unique())])
+        selected = reconciliation if status == "All" else reconciliation[reconciliation["status"].eq(status)]
+        csv_download("Download candidate reconciliation CSV", selected, "retail-master-reconciliation.csv")
     st.subheader("Source registry")
     st.dataframe(tables["sources"][["name", "homepage_url"]], hide_index=True)
     st.subheader("Validation and coverage")

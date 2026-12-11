@@ -51,3 +51,25 @@ Two catalog SKUs lack verified normalized read and write speeds. There are 43 bl
 Within the 16-row, unknown-GST sample, mean listed price is ₹26,400.44, median is ₹22,349, and median price per GB is ₹18.43. The sample has no verified in-stock price anchor. There are no supplier quotations, verified customer reviews, or category-specific India sales totals. The 79 reported candidate records have not been supplied and none were imported.
 
 One calculation safeguard was tightened during the audit. A conditional launch recommendation now requires offers from three distinct retailers, so multiple marketplace sellers cannot satisfy the independent retailer threshold.
+
+### Phase 2 staging status
+
+The consolidated candidate file has not arrived. The reported source queue is 25 Amazon India, 24 Flipkart, seven Croma and 23 Reliance Digital candidates. No candidate rows were reviewed or imported. Existing retail coverage is still 16 observations across two retailers, with seven Croma and nine Vedant Computers listings. The 1,677 existing search observations and 42 exact catalog SKUs remain intact. All existing retail GST bases are unknown. Seven stock statuses are unknown and nine are out of stock, leaving no verified launch price anchor.
+
+### Results for the 81-candidate master
+
+The unmodified screenshot-transcription CSV is archived in [data/review/storageiq_retail_master.csv](data/review/storageiq_retail_master.csv). It holds 27 Amazon, 24 Flipkart, seven Croma and 23 Reliance Digital candidates. The referenced screenshot images were absent. The [row-level reconciliation](data/review/retail_master_disposition.csv) keeps the original screenshot prices, separate live prices where verified, and the disposition and reason for each candidate.
+
+| Publisher | Candidates | Newly verified public offers | Existing duplicates | Unresolved |
+| --- | ---: | ---: | ---: | ---: |
+| Amazon | 27 | 0 | 0 | 27 |
+| Flipkart | 24 | 0 | 0 | 24 |
+| Croma | 7 | 0 | 7 | 0 |
+| Reliance Digital | 23 | 14 | 0 | 9 |
+| Total | 81 | 14 | 7 | 60 |
+
+The Reliance capture checked the exact part-number field, variant capacity, and the directly displayed INR selling price against the product offer metadata. For RET-064, the original ₹18,699 remains in the screenshot column and the observed public price is ₹11,199. The tax label was attached to the MRP block. Delivery location was unverified. GST and stock are therefore UNKNOWN for all 14 new offers. Catalog records from these pages retain retailer provenance, including any missing performance specifications.
+
+Amazon returned HTTP 503 during review. Flipkart candidates lack retailer URLs and marketplace sellers, and the retailer prohibits automated page acquisition. Remaining Reliance cases include conflicting HDD/SSD title labels combined with ambiguous screenshot identity, conflicting prices for what may be the same T7 variant, mismatched color, and unclear HP manufacturer part numbers. The grey Samsung T7 page for RET-066 has a legacy URL slug mentioning HDD, but its current displayed title and product metadata both identify a portable SSD, and its exact SKU matches the existing catalog. That is distinct from candidates whose current product titles remain disputed.
+
+Production now holds **30 verified listed-price observations** across Reliance Digital (14), Vedant Computers (9) and Croma (7), plus **51 exact catalog SKUs** and all **1,677 previous demand records**. No purchasable GST-inclusive price anchor is verified. Automated tests cover replay, exclusion, reconstruction and candidate reconciliation.

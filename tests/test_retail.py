@@ -61,7 +61,7 @@ def test_consolidated_intake_catches_legacy_duplicates_and_rolls_back(tmp_path):
     tables, _, _ = load_market(db)
     assert [len(tables[name]) for name in ("products", "retail_observations", "search_demand",
                                           "trends_region_shares", "trends_queries", "ahrefs_keyword_observations")] == [
-        42, 16, 1192, 144, 186, 155,
+        51, 30, 1192, 144, 186, 155,
     ]
     research = Path("data/raw")
     croma = next(csv.reader((research / "retail-croma-2026-12-11.csv").open()))
@@ -85,11 +85,74 @@ def test_consolidated_intake_catches_legacy_duplicates_and_rolls_back(tmp_path):
     rejected_category = as_row(croma, product_category="HDD")
     write(candidates, FIELDS, [duplicate, vedant_duplicate, new, conflict, excluded, rejected_category])
     dry = review_intake(db, candidates)
-    assert (dry["accepted"], dry["duplicates"], dry["rejected"], dry["inserted"]) == (1, 2, 3, 0)
+    assert (dry["accepted"], dry["duplicates"], dry["rejected"], dry["needs_evidence"], dry["inserted"]) == (1, 2, 2, 1, 0)
     assert not review_intake(db, candidates, apply=True)["applied"]
-    assert len(load_market(db)[0]["retail_observations"]) == 16
+    assert len(load_market(db)[0]["retail_observations"]) == 30
 
     write(candidates, FIELDS, [new, new])
     result = review_intake(db, candidates, apply=True)
     assert result["inserted"] == 1 and result["duplicates"] == 1
     assert review_intake(db, candidates)["duplicates"] == 2
+
+
+def test_staging_transforms_columns_and_isolates_evidence_gaps(tmp_path):
+    from pathlib import Path
+
+    from collectors.retail import read_csv
+    from collectors.retail_intake import FIELDS, review_intake
+    from database.bootstrap import provision_if_missing
+
+    db = tmp_path / "review.sqlite3"
+    provision_if_missing(db)
+    row = next(read_csv(Path("data/raw/retail-croma-2026-12-11.csv"), RETAIL))
+    base = dict(row, product_category="PORTABLE_EXTERNAL_SSD", capacity_gb="1000")
+    assert row["sku"] == "SDSSDE62C-1T00-I25"
+    ready = dict(base, collected_on="2026-12-09", gst_basis="", availability="Add to Cart")
+    conflict1 = dict(base, collected_on="2026-12-08")
+    conflict2 = dict(conflict1, price_inr="10")
+    unmatched = dict(base, sku="unverified-sku")
+    rejected = dict(base, product_category="HDD")
+    candidates = tmp_path / "intake.csv"
+    write(candidates, FIELDS, [[candidate[field] for field in FIELDS]
+                              for candidate in (ready, conflict1, conflict2, unmatched, rejected, base)])
+    reports = tmp_path / "stage"
+    result = review_intake(db, candidates, reports=reports, apply_qualified=True)
+    assert [result[key] for key in ("inserted", "needs_evidence", "rejected", "duplicates")] == [1, 3, 1, 1]
+    verified = list(read_csv(reports / "verified.csv", RETAIL))
+    assert len(verified) == 1 and verified[0]["availability"] == verified[0]["gst_basis"] == "UNKNOWN"
+    assert "capacity_gb" not in verified[0] and "product_category" not in verified[0]
+    review_fields = ("input_row", "reason", *FIELDS)
+    assert any(row["sku"] == "unverified-sku" for row in read_csv(reports / "needs_evidence.csv", review_fields))
+    assert import_csv(db, {"retail": reports / "verified.csv"}) == {"retail": 0}
+    assert len(load_market(db)[0]["retail_observations"]) == 31
+
+
+def test_master_reconciliation_matches_bundled_verified_offers(tmp_path):
+    from pathlib import Path
+
+    from collectors.retail import read_csv
+    from collectors.retail_intake import FIELDS, review_intake
+    from database.bootstrap import provision_if_missing
+
+    db = tmp_path / "bundled.sqlite3"
+    provision_if_missing(db)
+    with Path("data/review/storageiq_retail_master.csv").open(encoding="utf-8-sig") as handle:
+        original = {row["candidate_id"]: row for row in csv.DictReader(handle)}
+    with Path("data/review/retail_master_disposition.csv").open(encoding="utf-8") as handle:
+        review = {row["candidate_id"]: row for row in csv.DictReader(handle)}
+    assert len(original) == len(review) == 81
+    assert all(row["screenshot_price_inr"] == original[key]["price_inr"] for key, row in review.items())
+    assert sum(row["status"] == "NEEDS_EVIDENCE" for row in review.values()) == 60
+    assert sum(row["status"] == "DUPLICATE" for row in review.values()) == 7
+    verified = {row["candidate_id"]: row for row in review.values() if row["status"] == "VERIFIED_PUBLIC_OFFER"}
+    source = Path("data/raw/retail-reliance-2026-12-11.csv")
+    staged = {(row["sku"], row["price_inr"], row["source_url"]) for row in read_csv(source, FIELDS)}
+    assert len(verified) == 14
+    assert {(row["exact_sku"], row["verified_price_inr"], row["source_url"]) for row in verified.values()} == staged
+    assert review_intake(db, source)["duplicates"] == 14
+    tables, _, retail = load_market(db)
+    assert len(tables["products"]) == 51
+    assert len(retail) == 30
+    reliance = retail[retail["retailer"].eq("Reliance Digital")]
+    assert len(reliance) == 14
+    assert set(reliance["gst_basis"]) == set(reliance["availability"]) == {"UNKNOWN"}

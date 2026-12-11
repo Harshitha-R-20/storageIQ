@@ -1,0 +1,10 @@
+brand,sku,publisher,source_url,collected_on,model,capacity_gb,interface,read_mbps,write_mbps,warranty_months
+Samsung,MU-PE2T0S-WW,Reliance Digital,https://www.reliancedigital.in/product/samsung-2-tb-t7-shield-portable-solid-state-drive-ssd-l8lwru,2026-12-11,T7 Shield,2000,USB 3.2,1050,1000,36
+Samsung,MU-PC2T0H-WW,Reliance Digital,https://www.reliancedigital.in/product/samsung-2-tb-t7-mu-pc2t0h-portable-solid-state-drive-ssd-indigo-blue-lauvr2,2026-12-11,T7,2000,USB 3.2,1050,1000,36
+Samsung,MU-PE1T0S-WW,Reliance Digital,https://www.reliancedigital.in/product/samsung-1-tb-t7-shield-portable-solid-state-drive-ssd-l8lwru,2026-12-11,T7 Shield,1000,USB 3.2,,,36
+SanDisk,SDSSDE30-2T00-G26,Reliance Digital,https://www.reliancedigital.in/product/sandisk-e30-2tb-portable-ssd-solid-state-drive-lmrsef-7533906,2026-12-11,E30 Portable SSD,2000,USB 3.2 Gen 2,800,,36
+Samsung,MU-PE1T0R-WW,Reliance Digital,https://www.reliancedigital.in/product/samsung-1-tb-t7-shield-portable-solid-state-drive-ssd-l8lwrq,2026-12-11,T7 Shield,1000,USB 3.2,1050,1000,36
+Samsung,MU-PE2T0K-WW,Reliance Digital,https://www.reliancedigital.in/product/samsung-2-tb-t7-shield-portable-solid-state-drive-ssd-l8lwrs,2026-12-11,T7 Shield,2000,USB 3.2,1050,1000,36
+HP,848U9AA#ACJ,Reliance Digital,https://www.reliancedigital.in/product/hp-1-tb-p900-portable-solid-state-drive-ssd-grey-ll57dd-7533031,2026-12-11,P900,1000,,2000,2000,36
+HP,1F5P4AA#ABC,Reliance Digital,https://www.reliancedigital.in/product/hp-1tb-p500-portable-external-solid-sate-drive-ssd-l4xuuk,2026-12-11,P500,1000,USB-C,420,,36
+HP,3XJ08AA#ABC,Reliance Digital,https://www.reliancedigital.in/product/hp-1tb-p600-portable-external-solid-sate-drive-ssd-l4xuum,2026-12-11,P600,1000,USB-C,560,500,36

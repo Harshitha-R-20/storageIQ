@@ -97,6 +97,21 @@ def catalog_row(connection, row):
     return 1
 
 
+def recorded_offer_signatures(connection, product_id, row):
+    matching = connection.exec_driver_sql(
+        """SELECT o.seller, o.price_paise, o.gst_basis, o.availability, o.warranty_months
+           FROM retail_observations o JOIN retailers r ON r.id=o.retailer_id
+           JOIN evidence e ON e.id=o.evidence_id
+           WHERE o.product_id=? AND r.name=? AND e.collected_on=?""",
+        (product_id, row["publisher"], row["collected_on"]),
+    ).all()
+    seller = " ".join(row["seller"].split()).casefold()
+    return {
+        tuple(record[1:]) for record in matching
+        if " ".join(record.seller.split()).casefold() in {"", seller}
+    }
+
+
 def retail_row(connection, row, *, methodology=None):
     product = connection.exec_driver_sql(
         "SELECT p.id FROM products p JOIN brands b ON p.brand_id=b.id WHERE b.name=? AND p.sku=?",
@@ -109,20 +124,17 @@ def retail_row(connection, row, *, methodology=None):
     if row["availability"] not in {"IN_STOCK", "OUT_OF_STOCK", "UNKNOWN"}:
         raise ValueError("Invalid availability")
     fields = (price_paise(row["price_inr"]), row["gst_basis"], row["availability"], whole(row["warranty_months"]))
+    existing = recorded_offer_signatures(connection, product.id, row)
+    if existing:
+        if existing != {fields}:
+            raise ValueError("Conflicting same-day observation. Review the source before importing.")
+        return 0
     connection.exec_driver_sql("INSERT OR IGNORE INTO retailers (name) VALUES (?)", (row["publisher"],))
     retailer = connection.exec_driver_sql("SELECT id FROM retailers WHERE name=?", (row["publisher"],)).scalar_one()
     if methodology is None and row["publisher"] == "Croma":
         methodology = ("Manually reviewed public Croma PDP server-rendered listed selling-price field. "
                        "INR. No delivery PIN used. Stock and GST basis unverified.")
     keys = (product.id, retailer, row["seller"], evidence(connection, row, methodology or RETAIL_METHOD))
-    existing = connection.exec_driver_sql(
-        """SELECT price_paise,gst_basis,availability,warranty_months FROM retail_observations
-           WHERE product_id=? AND retailer_id=? AND seller=? AND evidence_id=?""", keys
-    ).first()
-    if existing:
-        if tuple(existing) != fields:
-            raise ValueError("Conflicting same-day observation. Review the source before importing.")
-        return 0
     connection.exec_driver_sql(
         """INSERT INTO retail_observations
            (product_id,retailer_id,seller,evidence_id,price_paise,gst_basis,availability,warranty_months)

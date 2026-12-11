@@ -62,7 +62,7 @@ After installing dependencies, these commands import the original exports and re
 .venv/bin/python -m database.init_db --validate
 ```
 
-A full rebuild yields 1,677 research observations, 16 retail observations, and 42 catalog SKUs. Both original Top/Rising file pairs are retained, and the Trends importer skips byte-identical exports.
+The initial rebuild commands yield 1,677 research observations, 16 retail observations, and 42 catalog SKUs before the additional Reliance capture below. Both original Top/Rising file pairs are retained, and the Trends importer skips byte-identical exports.
 
 ## Business question and current findings
 
@@ -89,3 +89,25 @@ The first command reports accepted rows, duplicates, and line-numbered rejection
 4. Check **Sources & Data Quality** for the expected counts. Streamlit Community Cloud local disk can be replaced at redeploy, so keep durable research as reviewed source files or in a separately managed database. This repository publishes no credentials or database binaries.
 
 For a local preflight of a clean evidence build, run `.venv/bin/python -m database.bootstrap --db /tmp/storageiq-deploy.sqlite3` and `.venv/bin/python -m database.init_db --db /tmp/storageiq-deploy.sqlite3 --validate`.
+
+### Review and stage Phase 2 candidates
+
+```bash
+.venv/bin/python -m collectors.retail_intake /path/to/consolidated-retail.csv --reports /tmp/storageiq-retail-review
+.venv/bin/python -m collectors.retail_intake /path/to/consolidated-retail.csv --apply-qualified --reports /tmp/storageiq-retail-import
+```
+
+Review writes four separate CSVs into a new directory. `verified.csv` contains only the exact ten native retail import columns. `needs_evidence.csv` retains missing fields, unmatched exact SKUs, and conflicting observations with original row numbers and reasons. `rejected.csv` contains excluded retailers and out-of-scope product categories. `duplicate.csv` records matching historical or repeated input rows. The 12-column intake validates category and capacity against the catalog before dropping the two intake-only fields. Blank GST and availability become `UNKNOWN`. An “Add to Cart” label also becomes `UNKNOWN`.
+
+Dry runs leave SQLite unchanged. The standard `--apply` option remains all-or-nothing for review exceptions. `--apply-qualified` rechecks duplicates in the same transaction as the insert, imports only qualified new offers, and requires a report directory. Contradictory new facts for the same SKU, retailer, seller and day are all held for evidence. For an observation already in the database, an exact match is a duplicate and a disagreement is held for review. Use new output directory names for each run.
+
+### Consolidated master evidence
+
+The [master screenshot transcription](data/review/storageiq_retail_master.csv) and [candidate reconciliation](data/review/retail_master_disposition.csv) are archived separately from the evidence imports. To reproduce the 14 live Reliance Digital observations in an existing research database:
+
+```bash
+.venv/bin/python -m collectors.retail --catalog data/raw/catalog-reliance-2026-12-11.csv
+.venv/bin/python -m collectors.retail_intake data/raw/retail-reliance-2026-12-11.csv --apply
+```
+
+Clean checkout bootstrap includes this evidence automatically. The verified snapshot contains 30 retail observations across three retailers and 51 exact catalog SKUs.

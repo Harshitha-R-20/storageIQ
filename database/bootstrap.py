@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 from collectors.ahrefs import import_ahrefs
 from collectors.retail import import_csv
+from collectors.retail_intake import review_intake
 from collectors.trends_batch import import_batch
 from database.init_db import ROOT, database_path, validate_database
 
@@ -29,6 +30,10 @@ def provision_if_missing(path):
             if has_prices:
                 files["retail"] = RAW / f"retail{suffix}-{CAPTURE_DATE}.csv"
             import_csv(stage, files)
+        import_csv(stage, {"catalog": RAW / f"catalog-reliance-{CAPTURE_DATE}.csv"})
+        review = review_intake(stage, RAW / f"retail-reliance-{CAPTURE_DATE}.csv", apply=True)
+        if not review["applied"]:
+            raise ValueError("Bundled Reliance evidence failed review")
         validate_database(stage)
         try:
             os.link(stage, path)
