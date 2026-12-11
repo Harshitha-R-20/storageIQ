@@ -1,0 +1,93 @@
+"""Unlevered, pre-income-tax cash flow with working capital retained at year five."""
+
+from dataclasses import dataclass, replace
+from math import ceil
+
+
+@dataclass(frozen=True)
+class LaunchInputs:
+    selling_price: float
+    gst: float
+    procurement: float
+    duty: float
+    channel_fee: float
+    logistics: float
+    marketing: float
+    warranty: float
+    fixed_monthly: float
+    monthly_units: int
+    inventory_months: float
+    receivable_months: float
+    startup_cost: float
+    growth: float
+
+
+def evaluate(inputs):
+    net_price = inputs.selling_price / (1 + inputs.gst)
+    landed = inputs.procurement * (1 + inputs.duty)
+    gross = net_price - landed
+    contribution = gross - net_price * (inputs.channel_fee + inputs.warranty) - inputs.logistics - inputs.marketing
+    operating_monthly = contribution * inputs.monthly_units - inputs.fixed_monthly
+    break_even = ceil(inputs.fixed_monthly / contribution) if contribution > 0 else None
+    inventory = ceil(inputs.monthly_units * inputs.inventory_months)
+    working_capital = inventory * landed + net_price * inputs.monthly_units * inputs.receivable_months
+    initial = working_capital + inputs.startup_cost
+    cumulative = -initial
+    previous_capital = working_capital
+    payback = 0.0 if initial == 0 else None
+    rows = []
+    for offset, year in enumerate(range(2027, 2032)):
+        monthly_units = inputs.monthly_units * (1 + inputs.growth) ** offset
+        capital = (ceil(monthly_units * inputs.inventory_months) * landed
+                   + monthly_units * inputs.receivable_months * net_price)
+        operating = 12 * (monthly_units * contribution - inputs.fixed_monthly)
+        cash = operating - (capital - previous_capital)
+        if payback is None and cumulative < 0 <= cumulative + cash:
+            payback = 12 * (offset - cumulative / cash)
+        cumulative += cash
+        previous_capital = capital
+        rows.append({"Year": year, "Units": monthly_units * 12, "Operating profit INR": operating,
+                     "Working capital INR": capital, "Cash flow INR": cash, "Cumulative INR": cumulative})
+    return {
+        "net_price": net_price, "landed": landed, "gross": gross, "contribution": contribution,
+        "operating_monthly": operating_monthly, "break_even": break_even, "inventory": inventory,
+        "working_capital": working_capital, "initial": initial, "roi": cumulative / initial if initial else None,
+        "payback_months": payback, "years": rows,
+    }
+
+
+def sensitivity(inputs):
+    rows = []
+    for field in ("selling_price", "procurement", "monthly_units"):
+        for change in (-0.1, 0.1):
+            value = getattr(inputs, field) * (1 + change)
+            if field == "monthly_units":
+                value = round(value)
+            result = evaluate(replace(inputs, **{field: value}))
+            rows.append({"Input": field, "Change": change, "Contribution INR": result["contribution"],
+                         "Monthly operating profit INR": result["operating_monthly"],
+                         "Five-year ROI": result["roi"]})
+    return rows
+
+
+def scenario_comparison(inputs, swing):
+    """Stress base assumptions with equal reverse movements in procurement cost."""
+    summary = []
+    cash_flows = []
+    for name, direction in (("Conservative", -1), ("Base", 0), ("Optimistic", 1)):
+        change = swing * direction
+        case = replace(
+            inputs,
+            selling_price=inputs.selling_price * (1 + change),
+            procurement=inputs.procurement * (1 - change),
+            monthly_units=round(inputs.monthly_units * (1 + change)),
+        )
+        result = evaluate(case)
+        summary.append({
+            "Scenario": name, "Price incl. GST (INR)": case.selling_price, "Procurement per unit (INR)": case.procurement,
+            "Monthly units": case.monthly_units, "Break-even units": result["break_even"],
+            "Monthly operating profit (INR)": result["operating_monthly"],
+            "Five-year cash ROI": result["roi"],
+        })
+        cash_flows.extend({**row, "Scenario": name} for row in result["years"])
+    return summary, cash_flows

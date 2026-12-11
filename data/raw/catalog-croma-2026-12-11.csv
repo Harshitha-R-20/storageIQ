@@ -1,0 +1,5 @@
+brand,sku,publisher,source_url,collected_on,model,capacity_gb,interface,read_mbps,write_mbps,warranty_months
+SanDisk,SDSSDE62C-1T00-I25,Croma,https://www.croma.com/sandisk-e62-creator-1tb-usb-type-c-3-2-portable-solid-state-drive-magsafe-compatible-blue-/p/319841,2026-12-11,Creator E62 Portable SSD,1000,USB 3.2 (Type-C),1000,1000,60
+SanDisk,SDSSDE62C-2T00-I25,Croma,https://www.croma.com/sandisk-e62-creator-2tb-usb-type-c-3-2-portable-solid-state-drive-magsafe-compatible-blue-/p/319842,2026-12-11,Creator E62 Portable SSD,2000,USB 3.2 (Type-C),1000,1000,60
+SanDisk,SDSSDE30-1T00-G26,Croma,https://www.croma.com/sandisk-e30-1tb-usb-type-c-3-2-portable-solid-state-drive-drop-protection-black-/p/320482,2026-12-11,E30 Portable SSD,1000,USB 3.2 (Type-C),,,36
+SanDisk,SDSSDE61-1T00-IN25,Croma,https://www.croma.com/sandisk-extreme-1tb-usb-type-c-3-2-portable-solid-state-drive-drop-protection-black-/p/320499,2026-12-11,Extreme Portable SSD,1000,USB 3.2 (Type-C),,,60

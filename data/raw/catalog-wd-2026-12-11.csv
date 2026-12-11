@@ -1,0 +1,15 @@
+brand,sku,publisher,source_url,collected_on,model,capacity_gb,interface,read_mbps,write_mbps,warranty_months
+WD,WDBAGF0010BBL-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,1000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF0010BGD-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,1000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF0010BGY-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,1000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF0010BRD-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,1000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF0010BSL-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,1000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF0020BBL-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,2000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF0020BGD-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,2000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF0020BGY-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,2000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF0020BRD-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,2000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF0020BSL-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,2000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF0040BGY-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,4000,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF5000AGY-CESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,500,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF5000ARD-CESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,500,USB 3.2 Gen 2,1050,1000,60
+WD,WDBAGF5000ASL-WESN,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/wd-my-passport-usb-3-2-ssd,2026-12-11,My Passport SSD,500,USB 3.2 Gen 2,1050,1000,60

@@ -1,0 +1,25 @@
+brand,sku,publisher,source_url,collected_on,model,capacity_gb,interface,read_mbps,write_mbps,warranty_months
+Kingston,SXS1000/1000G,Kingston,https://www.kingston.com/en/external-ssd/xs1000-external-solid-state-drive,2026-12-11,XS1000,1000,USB 3.2 Gen 2,1050,1000,60
+Kingston,SXS1000/2000G,Kingston,https://www.kingston.com/en/external-ssd/xs1000-external-solid-state-drive,2026-12-11,XS1000,2000,USB 3.2 Gen 2,1050,1000,60
+Kingston,SXS1000R/1000G,Kingston,https://www.kingston.com/en/external-ssd/xs1000-external-solid-state-drive,2026-12-11,XS1000,1000,USB 3.2 Gen 2,1050,1000,60
+Kingston,SXS1000R/2000G,Kingston,https://www.kingston.com/en/external-ssd/xs1000-external-solid-state-drive,2026-12-11,XS1000,2000,USB 3.2 Gen 2,1050,1000,60
+Kingston,SXS2000/500G,Kingston,https://www.kingston.com/datasheets/SXS2000_en.pdf,2026-12-11,XS2000,500,USB 3.2 Gen 2x2,2000,2000,60
+Kingston,SXS2000/1000G,Kingston,https://www.kingston.com/datasheets/SXS2000_en.pdf,2026-12-11,XS2000,1000,USB 3.2 Gen 2x2,2000,2000,60
+Kingston,SXS2000/2000G,Kingston,https://www.kingston.com/datasheets/SXS2000_en.pdf,2026-12-11,XS2000,2000,USB 3.2 Gen 2x2,2000,2000,60
+Kingston,SXS2000/4000G,Kingston,https://www.kingston.com/datasheets/SXS2000_en.pdf,2026-12-11,XS2000,4000,USB 3.2 Gen 2x2,2000,2000,60
+SanDisk,SDSSDE61-1T00-I25B,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-usb-3-2,2026-12-11,Extreme Portable SSD,1000,USB 3.2 Gen 2,1050,1000,60
+SanDisk,SDSSDE61-1T00-I25M,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-usb-3-2,2026-12-11,Extreme Portable SSD,1000,USB 3.2 Gen 2,1050,1000,60
+SanDisk,SDSSDE61-1T00-J25,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-usb-3-2,2026-12-11,Extreme Portable SSD,1000,USB 3.2 Gen 2,1050,1000,60
+SanDisk,SDSSDE61-2T00-I25B,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-usb-3-2,2026-12-11,Extreme Portable SSD,2000,USB 3.2 Gen 2,1050,1000,60
+SanDisk,SDSSDE61-2T00-I25M,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-usb-3-2,2026-12-11,Extreme Portable SSD,2000,USB 3.2 Gen 2,1050,1000,60
+SanDisk,SDSSDE61-2T00-IN25,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-usb-3-2,2026-12-11,Extreme Portable SSD,2000,USB 3.2 Gen 2,1050,1000,60
+SanDisk,SDSSDE61-4T00-I25M,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-usb-3-2,2026-12-11,Extreme Portable SSD,4000,USB 3.2 Gen 2,1050,1000,60
+SanDisk,SDSSDE61-4T00-IN25,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-usb-3-2,2026-12-11,Extreme Portable SSD,4000,USB 3.2 Gen 2,1050,1000,60
+SanDisk,SDSSDE61-8T00-IN25,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-usb-3-2,2026-12-11,Extreme Portable SSD,8000,USB 3.2 Gen 2,1050,1000,60
+SanDisk,SDSSDE81-1T00-G25,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-pro-usb-3-2,2026-12-11,Extreme PRO Portable SSD,1000,USB 3.2 Gen 2x2,2000,2000,60
+SanDisk,SDSSDE81-2T00-G25,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-pro-usb-3-2,2026-12-11,Extreme PRO Portable SSD,2000,USB 3.2 Gen 2x2,2000,2000,60
+SanDisk,SDSSDE81-4T00-G25,SanDisk,https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-pro-usb-3-2,2026-12-11,Extreme PRO Portable SSD,4000,USB 3.2 Gen 2x2,2000,2000,60
+Samsung,MU-PC1T0T-WW,Vedant Computers,https://www.vedantcomputers.com/samsung-t7-1tb-portable-ssd-titan-grey-mu-pc1t0t-ww,2026-12-11,T7,1000,USB 3.2 Gen 2,1050,1000,36
+Samsung,MU-PG1T0B-WW,Samsung,https://www.samsung.com/in/memory-storage/portable-ssd/portable-ssd-t9-1tb-black-mu-pg1t0b-ww/,2026-12-11,T9,1000,USB 3.2 Gen 2x2,2000,1950,60
+Samsung,MU-PG2T0B-WW,Samsung,https://www.samsung.com/in/memory-storage/portable-ssd/portable-ssd-t9-2tb-black-mu-pg2t0b-ww/,2026-12-11,T9,2000,USB 3.2 Gen 2x2,2000,1950,60
+Samsung,MU-PG4T0B-WW,Samsung,https://www.samsung.com/in/memory-storage/portable-ssd/portable-ssd-t9-4tb-black-mu-pg4t0b-ww/,2026-12-11,T9,4000,USB 3.2 Gen 2x2,2000,2000,60

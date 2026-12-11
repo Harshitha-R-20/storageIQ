@@ -1,0 +1,16 @@
+# Retail collection checklist
+
+Use public pages for permitted manual fact capture or a retailer-authorized export. Record exact manufacturer part number, displayed offer price in INR, seller, stock, tax basis when explicitly stated, warranty, PDP URL and capture date. Skip prices hidden behind blocked access. Keep each legitimate dated observation and leave unknown fields blank, or use `UNKNOWN` for GST and stock.
+
+| Source | Status and next permitted action |
+| --- | --- |
+| Amazon India | The public homepage returned HTTP 503. Use ordinary manual access if available or a retailer-authorized feed. [Amazon India](https://www.amazon.in/) |
+| Flipkart | Published terms prohibit page scraping and automated acquisition. Review listings manually where permitted or obtain an authorized feed. [Flipkart](https://www.flipkart.com/) · [Terms](https://www.flipkart.com/pages/terms) |
+| Croma | Seven public PDP selling prices captured. Confirm seller, postcode-specific stock and tax treatment individually. Request a supported feed for scaled collection. [Croma](https://www.croma.com/) |
+| Reliance Digital | Public site and sitemap responded. Collect factual observations by PDP using ordinary permitted access with recorded location when stock depends on it. [Reliance Digital](https://www.reliancedigital.in/) |
+| MDComputers | Sitemap discovery identified 124 candidate URLs, including products still requiring scope checks. The corporate terms restrict reproduction and commercial exploitation. Resolve permission before bulk reuse. [MDComputers](https://mdcomputers.in/) · [Terms](https://mdcomputers.in/information/terms-conditions) |
+| PrimeABGB | Public homepage responded. Robots blocks automated collection. Use manual collection if permitted, or request a feed. [PrimeABGB](https://www.primeabgb.com/) |
+| Vedant Computers | Small manual review captured dated facts from nine public pages. The observed offers are all out of stock and GST basis is unverified. Obtain permission before scaling automated reuse. [Vedant Computers](https://www.vedantcomputers.com/) · [Terms](https://www.vedantcomputers.com/terms-and-conditions) |
+| Manufacturers | Use the published variant number and capacity, interface, warranty and advertised speeds. Manufacturer specs and retailer-only specs have separate publisher provenance. Several Crucial, Transcend and ADATA pages returned access blocks or rejection pages. [Kingston XS1000](https://www.kingston.com/en/external-ssd/xs1000-external-solid-state-drive) · [Kingston XS2000 datasheet](https://www.kingston.com/datasheets/SXS2000_en.pdf) · [Samsung](https://www.samsung.com/in/memory-storage/portable-ssd/) · [SanDisk](https://www.sandisk.com/en-in/products/ssd/external-ssd/portable-ssd-sandisk-extreme-usb-3-2) · [Crucial](https://www.crucial.com/) · [Transcend](https://www.transcend-info.com/) · [ADATA](https://www.adata.com/) · [Lexar portable storage](https://www.lexar.com/global/products/portable-storage/) |
+
+Prioritize new verified retailers and underserved capacity bands ahead of extra colors of already tracked models. An out-of-stock offer can document a past listed price and belongs in the tracker. It cannot establish an available purchase price.
