@@ -1,10 +1,31 @@
 [theme]
-base = "dark"
-primaryColor = "#48D4BF"
-backgroundColor = "#0C1320"
-secondaryBackgroundColor = "#172235"
-textColor = "#EBF2FC"
-font = "sans serif"
+base = "light"
+primaryColor = "#6250BB"
+backgroundColor = "#F2F1FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#25243B"
+linkColor = "#6250BB"
+borderColor = "#D8CFEC"
+dataframeBorderColor = "#DDD5EF"
+dataframeHeaderBackgroundColor = "#E5DDF4"
+showWidgetBorder = true
+baseRadius = "0.75rem"
+buttonRadius = "0.8rem"
+font = "Inter, sans-serif"
+
+[theme.sidebar]
+backgroundColor = "#E5DDF4"
+secondaryBackgroundColor = "#F8F5FC"
+textColor = "#25243B"
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/inter-latin-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+
+[server]
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
