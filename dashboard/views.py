@@ -13,7 +13,7 @@ from analytics.market import (
 from analytics.demand import aggregate_interest, seasonality
 from collectors.ahrefs import METHODOLOGY as AHREFS_METHODOLOGY
 from collectors.trends import KEYWORD_GROUPS, trends_link
-from dashboard.style import csv_download, kpis
+from dashboard.style import business_table, csv_download, kpis
 from database.init_db import ROOT
 from finance.launch import LaunchInputs, evaluate, scenario_comparison, sensitivity
 from forecasting.scenarios import market_projection
@@ -34,10 +34,12 @@ def provenance(rows):
         if rows.empty:
             st.write("Source evidence unavailable for this selection.")
         else:
-            st.dataframe(rows[columns].drop_duplicates(), hide_index=True)
+            business_table(rows[columns].drop_duplicates(), hide_index=True)
 
 
 def executive(products, prices, tables, basis):
+    import plotly.express as px
+
     values = overview(products, prices, basis)
     availability = (f"{values['in_stock']} / {values['stock_coverage']} SKUs"
                     if values["stock_coverage"] else UNAVAILABLE)
@@ -62,10 +64,18 @@ def executive(products, prices, tables, basis):
     st.caption(f"Catalog and retail coverage are observed records. Price calculations use ACTUAL rows with {basis.lower()} GST basis. Availability uses latest dated listings per seller, retailer and SKU. Conflicting latest records are excluded.")
     st.subheader("Decision brief")
     if values["retail_rows"] and not values["in_stock"]:
-        st.info("Validate purchasable offers before setting a launch price. The latest sampled listings contain no confirmed in-stock product.")
-    if values["retailers"] < 3:
-        st.write("Collect current offers from three independent retailers for the same SKU and GST basis before benchmarking a launch.")
-    st.write("National revenue, units sold, sales-weighted ASP and sales market share are unavailable. These measures require India-specific category revenue or sales evidence.")
+        st.info("Run a validation pilot before committing inventory. This sample contains no confirmed in-stock offer.")
+    if len(prices):
+        by_capacity = prices.groupby("capacity_gb", as_index=False).size().sort_values("capacity_gb")
+        by_capacity["Capacity"] = by_capacity["capacity_gb"].map(lambda capacity: f"{capacity:,} GB")
+        top = by_capacity.sort_values("size", ascending=False).iloc[0]
+        st.write(f"**Pricing coverage:** {top['Capacity']} has the most listing observations in this selection "
+                 f"({top['size']}). Use it as the first benchmark cohort.")
+        st.plotly_chart(px.bar(by_capacity, x="Capacity", y="size", color_discrete_sequence=["#61D8BF"],
+                               title="Sampled retail offers by capacity",
+                               labels={"size": "Listing observations"}))
+    st.write("**Decision evidence:** Verify current comparables, landed supplier costs and paid demand before setting a launch price.")
+    st.caption("National revenue, unit sales and sales market share remain unavailable.")
     provenance(pd.concat([products, prices], ignore_index=True))
 
 
@@ -77,7 +87,7 @@ def competitors(products, prices, basis):
         return
     st.caption("Assortment share counts catalog SKUs. Retail listing share counts distinct observed SKU, retailer and seller combinations. Both are coverage proxies. Sales market share remains unavailable.")
     benchmark = competitor_summary(products, prices)
-    st.dataframe(benchmark, hide_index=True)
+    business_table(benchmark, hide_index=True)
     csv_download("Download benchmark CSV", benchmark, "storageiq-brand-benchmark.csv")
     assortment = products.groupby(["brand", "capacity_gb"], as_index=False).size()
     assortment["Capacity"] = assortment["capacity_gb"].map(lambda size: f"{size:,} GB")
@@ -106,7 +116,7 @@ def competitors(products, prices, basis):
         st.subheader("Retailer benchmark by capacity and rated speed")
         st.caption("Performance tier uses the exact rated read / write pair. Unspecified tiers retain rows with missing speeds. "
                    "Each row reports the sample size and median price per GB on the selected GST basis.")
-        st.dataframe(historical, hide_index=True, column_config={
+        business_table(historical, hide_index=True, column_config={
             "median_inr_per_gb": st.column_config.NumberColumn("Median INR/GB", format="%.2f"),
             "median_price_inr": st.column_config.NumberColumn("Median price (INR)", format="%.2f"),
         })
@@ -123,15 +133,15 @@ def competitors(products, prices, basis):
         current = current[current["availability"].eq("IN_STOCK")]
         if len(current):
             st.caption("Latest known in-stock offers, ordered by price within each SKU. Verify listing freshness before purchase.")
-            st.dataframe(current.sort_values(["product_id", "price_inr"]), hide_index=True)
+            business_table(current.sort_values(["product_id", "price_inr"]), hide_index=True)
         positions = price_positioning(current)
         if len(positions):
             st.caption("Budget and premium tiers use the lower and upper quartiles within comparable in-stock capacity and speed cohorts.")
-            st.dataframe(positions[["brand", "sku", "retailer", "price_inr", "segment"]], hide_index=True)
+            business_table(positions[["brand", "sku", "retailer", "price_inr", "segment"]], hide_index=True)
         flagged = price_review(observed)
         st.write(f"{len(flagged)} price observations flagged for manual review within comparable cohorts.")
         if len(flagged):
-            st.dataframe(flagged, hide_index=True)
+            business_table(flagged, hide_index=True)
     warranties = observed.dropna(subset=["product_warranty_months"])
     if len(warranties):
         st.plotly_chart(px.scatter(warranties, x="product_warranty_months", y="price_inr", color="brand",
@@ -142,7 +152,7 @@ def competitors(products, prices, basis):
         st.caption("Warranty comparison requires verified warranty terms linked to each SKU.")
     provenance(pd.concat([products, prices], ignore_index=True))
     st.subheader("Product comparison")
-    st.dataframe(products[["brand", "model", "sku", "capacity_gb", "interface", "read_mbps", "write_mbps", "warranty_months"]],
+    business_table(products[["brand", "model", "sku", "capacity_gb", "interface", "read_mbps", "write_mbps", "warranty_months"]],
                  hide_index=True)
 
 
@@ -185,7 +195,7 @@ def pricing_tracker(prices, basis):
         st.plotly_chart(px.line(history, x="collected_on", y="price_inr", color="listing", markers=True,
                                 render_mode="svg", hover_data=["availability", "gst_basis"],
                                 labels={"price_inr": "Listed INR", "collected_on": "Collection date"}))
-    st.dataframe(history[["retailer", "seller", "collected_on", "price_inr", "inr_per_gb", "availability",
+    business_table(history[["retailer", "seller", "collected_on", "price_inr", "inr_per_gb", "availability",
                           "gst_basis", "offer_warranty_months", "source_url"]], hide_index=True)
     st.caption("Historical observations include out-of-stock offers. A date with no observation is a gap.")
     csv_download("Download selected SKU CSV", history, "storageiq-selected-sku-prices.csv")
@@ -262,7 +272,7 @@ def regional(frame, share=False):
                     key="trends_share_map" if share else "trends_index_map")
     st.caption("PROXY · Each state percentage is a share within the comparison basket." if share else
                "PROXY · The geography scores are normalized within the selected export.")
-    st.dataframe(subset[["term", "name", "value"]], hide_index=True)
+    business_table(subset[["term", "name", "value"]], hide_index=True)
 
 
 def ahrefs_panel(rows):
@@ -288,7 +298,7 @@ def ahrefs_panel(rows):
     st.plotly_chart(px.bar(counts, x="capacity", y="Tagged observations", color="threshold",
                            category_orders={"threshold": order}), key="ahrefs_capacity")
     st.caption("A query can carry more than one capacity tag.")
-    st.dataframe(subset[["keyword", "threshold", "difficulty", "seed_keywords", "capacity", "brand", "model",
+    business_table(subset[["keyword", "threshold", "difficulty", "seed_keywords", "capacity", "brand", "model",
                          "purchase_intent", "use_case", "updated_as_reported", "country_as_reported",
                          "geographic_scope", "source_url", "collected_on", "classification"]], hide_index=True)
     csv_download("Download filtered keyword CSV", subset.drop(columns="fingerprint"), "storageiq-keyword-thresholds.csv")
@@ -322,7 +332,7 @@ def demand(tables):
                                   format_func=lambda value: series_label(series, value))
         queries = related[related["series_id"].eq(related_id)]
         kind = st.radio("Query ranking", ["TOP", "RISING"], horizontal=True)
-        st.dataframe(queries[queries["kind"].eq(kind)][["related_term", "value", "qualifier"]], hide_index=True)
+        business_table(queries[queries["kind"].eq(kind)][["related_term", "value", "qualifier"]], hide_index=True)
         st.caption("PROXY · Top values are normalized scores. Rising values report percentage change or Google's Breakout label.")
         provenance(series[series["id"].eq(related_id)])
     else:
@@ -358,7 +368,7 @@ def geography(tables):
             city_rows = geography[geography["level"].eq("CITY") & geography["parent_id"].eq(state_id)]
             if len(city_rows):
                 view_id = st.selectbox("City export", sorted(city_rows["series_id"].unique()))
-                st.dataframe(city_rows[city_rows["series_id"].eq(view_id)][["term", "name", "value"]],
+                business_table(city_rows[city_rows["series_id"].eq(view_id)][["term", "name", "value"]],
                              hide_index=True)
                 provenance(series[series["id"].eq(view_id)])
             else:
@@ -377,33 +387,71 @@ def series_label(series, value):
     return f"{', '.join(settings.get('keywords', []))} · {row['period_start']} to {row['period_end']} · #{value}"
 
 
+MARKET_EXAMPLE = {
+    "market_buyers": 10_000, "market_purchase": 12.0, "market_units": 1.0, "market_price": 4500.0,
+    "market_reachable": 30.0, "market_capture": 8.0,
+    "market_growth_Conservative": -5.0, "market_growth_Base": 5.0, "market_growth_Optimistic": 15.0,
+}
+LAUNCH_EXAMPLE = {
+    "launch_capacity": 1000, "launch_tier": None, "launch_price": 6490.0, "launch_gst": 18.0,
+    "launch_procurement": 3200.0, "launch_duty": 5.0, "launch_channel": 9.0,
+    "launch_logistics": 140.0, "launch_marketing": 300.0, "launch_warranty": 2.0,
+    "launch_fixed": 75_000.0, "launch_units": 120, "launch_inventory": 2.0,
+    "launch_receivables": 0.5, "launch_startup": 250_000.0, "launch_growth": 8.0,
+    "launch_Conservative_price": -10, "launch_Conservative_cost": 10, "launch_Conservative_volume": -20,
+    "launch_Optimistic_price": 10, "launch_Optimistic_cost": -10, "launch_Optimistic_volume": 20,
+}
+
+
+def load_illustration(values, flag):
+    st.session_state.update(values)
+    st.session_state[flag] = True
+
+
 def market_sizing(tables):
+    for key, value in st.session_state.get("saved_market_fields", {}).items():
+        if key not in st.session_state:
+            st.session_state[key] = value
     evidence = tables["market_estimates"].merge(tables["evidence"], left_on="evidence_id", right_on="id")
     if len(evidence):
         evidence = evidence.merge(tables["geographies"][["id", "name"]], left_on="geography_id", right_on="id")
         evidence["reported_value"] = evidence["value"].where(
             evidence["metric"].eq("UNITS"), evidence["value"] / 100
         )
-        st.dataframe(evidence[["name", "segment", "metric", "reported_value", "gst_basis", "classification"]]
+        business_table(evidence[["name", "segment", "metric", "reported_value", "gst_basis", "classification"]]
                      .replace({"REVENUE_INR_PAISE": "REVENUE_INR"}), hide_index=True)
         provenance(evidence)
     else:
         st.info("Verified historical India portable external SSD market size is unavailable in this database.")
     st.caption("ASSUMPTION inputs. Annual TAM units = eligible buyers × annual purchase probability × units per buyer. SAM applies a reachable fraction and SOM applies an attainable share of SAM. Revenue uses the entered GST-exclusive price.")
+    st.button("Load illustrative scenario", key="load_market_example",
+              on_click=load_illustration, args=(MARKET_EXAMPLE, "market_illustrative"))
+    if st.session_state.get("market_illustrative"):
+        st.warning("Illustrative scenario · Hypothetical inputs and modeled outputs for demonstration.")
     with st.expander("Editable market assumptions", expanded=True):
         left, middle, right = st.columns(3)
-        buyers = left.number_input("Eligible India buyers in 2027", min_value=0, value=0)
-        purchase = middle.number_input("Annual purchase probability (%)", 0.0, 100.0, 0.0) / 100
-        units = right.number_input("Units per purchasing buyer", min_value=1.0, value=1.0)
-        price = left.number_input("Market scenario price ex GST (INR)", min_value=0.0, value=0.0)
-        reachable = middle.number_input("Share of TAM reachable (%)", 0.0, 100.0, 0.0) / 100
-        capture = right.number_input("Share of SAM attainable (%)", 0.0, 100.0, 0.0) / 100
+
+        def assumption(container, label, key, default, minimum, maximum=None):
+            return container.number_input(label, min_value=minimum, max_value=maximum,
+                                          value=None if key in st.session_state else default, key=key)
+
+        buyers = assumption(left, "Eligible India buyers in 2027", "market_buyers", 0, 0)
+        purchase = assumption(middle, "Annual purchase probability (%)", "market_purchase", 0.0, 0.0, 100.0) / 100
+        units = assumption(right, "Units per purchasing buyer", "market_units", 1.0, 1.0)
+        price = assumption(left, "Market scenario price ex GST (INR)", "market_price", 0.0, 0.0)
+        reachable = assumption(middle, "Share of TAM reachable (%)", "market_reachable", 0.0, 0.0, 100.0) / 100
+        capture = assumption(right, "Share of SAM attainable (%)", "market_capture", 0.0, 0.0, 100.0) / 100
     projections = []
-    for label, default in (("Conservative", -5.0), ("Base", 0.0), ("Optimistic", 5.0)):
-        growth = st.number_input(f"{label} annual growth assumption (%)", -100.0, 100.0, default) / 100
+    growth_columns = st.columns(3)
+    for container, (label, default) in zip(growth_columns, (("Conservative", -5.0), ("Base", 0.0), ("Optimistic", 5.0)), strict=True):
+        growth = assumption(container, f"{label} annual growth assumption (%)", f"market_growth_{label}",
+                            default, -100.0, 100.0) / 100
         if buyers and purchase:
             rows = market_projection(buyers, purchase, units, price, reachable, capture, growth)
             projections.extend({**row, "Scenario": label} for row in rows)
+    st.session_state["saved_market_fields"] = {
+        key: value for key, value in st.session_state.items() if key.startswith("market_")
+    }
     if not projections:
         st.info("Enter buyer and purchase assumptions to calculate scenario ranges.")
         return
@@ -416,7 +464,7 @@ def market_sizing(tables):
     st.caption("FORECAST from assumptions. Projections do not establish historical sales or revenue.")
     base = forecast.loc[forecast["Scenario"].eq("Base")].iloc[0]
     kpis([(f"2027 base {scope}", f"{base[f'{scope} units']:,.1f} units") for scope in ("TAM", "SAM", "SOM")])
-    st.dataframe(forecast, hide_index=True)
+    business_table(forecast, hide_index=True)
     csv_download("Download TAM/SAM/SOM CSV", forecast, "storageiq-scenario-market-sizing.csv")
 
 
@@ -428,12 +476,12 @@ def procurement(tables):
     if suppliers.empty:
         st.info("Verified supplier references are unavailable. Request written offers from authorized distributors before modelling landed cost.")
     else:
-        st.dataframe(suppliers[["name", "country_code", "website_url"]], hide_index=True)
+        business_table(suppliers[["name", "country_code", "website_url"]], hide_index=True)
         provenance(suppliers.merge(tables["evidence"], left_on="evidence_id", right_on="id"))
     if len(offerings):
         rows = offerings.merge(suppliers[["id", "name"]], left_on="supplier_id", right_on="id")
         rows["unit_price_inr"] = pd.to_numeric(rows["unit_price_paise"]) / 100
-        st.dataframe(rows[["name", "description", "minimum_order_quantity", "unit_price_inr", "gst_basis"]],
+        business_table(rows[["name", "description", "minimum_order_quantity", "unit_price_inr", "gst_basis"]],
                      hide_index=True)
         provenance(rows.merge(tables["evidence"], left_on="evidence_id", right_on="id"))
     st.subheader("Quote requirements")
@@ -455,6 +503,10 @@ def launch(prices):
     for key, value in st.session_state.get("saved_launch_fields", {}).items():
         if key not in st.session_state:
             st.session_state[key] = value
+    st.button("Load illustrative scenario", key="load_launch_example",
+              on_click=load_illustration, args=(LAUNCH_EXAMPLE, "launch_illustrative"))
+    if st.session_state.get("launch_illustrative"):
+        st.warning("Illustrative scenario · All inputs are hypothetical, including price, duties, taxes and procurement.")
     st.caption("ASSUMPTION scenario. Enter tax, duty and cost assumptions from verified quotes or references when available. Selling price includes GST. Procurement, fees and operating costs exclude recoverable GST.")
     capacity = st.selectbox("Planning capacity", [500, 1000, 2000, 4000],
                             format_func=lambda x: f"{x:,} GB", key="launch_capacity")
@@ -478,21 +530,34 @@ def launch(prices):
     if st.button("Load comparable median", disabled=pd.isna(indicative)):
         st.session_state["launch_price"] = float(indicative)
 
-    def amount(label, key):
-        return st.number_input(label, min_value=0.0, value=0.0, key=f"launch_{key}")
+    commercial, costs, capital = st.columns(3)
+    commercial.markdown("**Commercial assumptions**")
+    costs.markdown("**Cost assumptions**")
+    capital.markdown("**Capital and growth**")
 
-    def rate(label, key, minimum=0.0):
-        return st.number_input(label, minimum, 100.0, 0.0, key=f"launch_{key}") / 100
+    def number(container, label, key, default=0.0, minimum=0.0, maximum=None):
+        key = f"launch_{key}"
+        return container.number_input(label, min_value=minimum, max_value=maximum,
+                                      value=None if key in st.session_state else default, key=key)
+
+    def rate(container, label, key, minimum=0.0):
+        return number(container, label, key, minimum=minimum, maximum=100.0) / 100
 
     inputs = LaunchInputs(
-        amount("Selling price incl. GST (INR)", "price"), rate("GST (%)", "gst"),
-        amount("Procurement per unit (INR)", "procurement"), rate("Effective import duty (%)", "duty"),
-        rate("Marketplace / channel fee on net sales (%)", "channel"), amount("Logistics per unit (INR)", "logistics"),
-        amount("Marketing per unit (INR)", "marketing"), rate("Warranty reserve on net sales (%)", "warranty"),
-        amount("Monthly fixed operating expenses (INR)", "fixed"),
-        st.number_input("Monthly unit sales assumption", min_value=0, value=0, key="launch_units"),
-        amount("Months of inventory cover", "inventory"), amount("Months of receivables", "receivables"),
-        amount("One-time launch cost (INR)", "startup"), rate("Annual volume growth (%)", "growth", -100.0),
+        number(commercial, "Selling price incl. GST (INR)", "price"),
+        rate(commercial, "GST (%)", "gst"),
+        number(costs, "Procurement per unit (INR)", "procurement"),
+        rate(costs, "Effective import duty (%)", "duty"),
+        rate(commercial, "Marketplace / channel fee on net sales (%)", "channel"),
+        number(costs, "Logistics per unit (INR)", "logistics"),
+        number(costs, "Marketing per unit (INR)", "marketing"),
+        rate(costs, "Warranty reserve on net sales (%)", "warranty"),
+        number(capital, "Monthly fixed operating expenses (INR)", "fixed"),
+        number(commercial, "Monthly unit sales assumption", "units", default=0, minimum=0),
+        number(capital, "Months of inventory cover", "inventory"),
+        number(capital, "Months of receivables", "receivables"),
+        number(capital, "One-time launch cost (INR)", "startup"),
+        rate(capital, "Annual volume growth (%)", "growth", -100.0),
     )
     st.session_state["saved_launch_fields"] = {
         key: value for key, value in st.session_state.items() if key.startswith("launch_")
@@ -500,6 +565,7 @@ def launch(prices):
     if not (inputs.selling_price and inputs.procurement and inputs.monthly_units):
         st.info("Enter selling price, procurement and unit volume assumptions to evaluate the launch.")
         st.session_state["saved_launch_result"] = (None, capacity, tier)
+        st.session_state["saved_launch_illustrative"] = False
         return
     result = evaluate(inputs)
     margin = lambda value: f"{rupees(value)} ({value / result['net_price']:.1%})"
@@ -520,28 +586,53 @@ def launch(prices):
     st.subheader("Scenario comparison")
     with st.expander("Scenario assumptions"):
         st.caption("Relative to your base inputs. Selling price and volume move together; procurement moves in the opposite direction.")
-        swing = st.slider("Price, procurement and volume variation (%)", 0, 50, 10) / 100
-    comparisons, cash_flows = scenario_comparison(inputs, swing)
+        swing = 0.10
+        overrides = {}
+        if st.checkbox("Edit conservative and optimistic cases separately", value=True,
+                       key="launch_custom_cases"):
+            for name, direction in (("Conservative", -1), ("Optimistic", 1)):
+                st.markdown(f"**{name}**")
+                price_col, cost_col, volume_col = st.columns(3)
+                offsets = (
+                    number(price_col, "Selling price change (%)", f"{name}_price", direction * 10, -90, 100),
+                    number(cost_col, "Procurement change (%)", f"{name}_cost", -direction * 10, -90, 100),
+                    number(volume_col, "Monthly volume change (%)", f"{name}_volume", direction * 20, -90, 100),
+                )
+                overrides[name] = tuple(value / 100 for value in offsets)
+        else:
+            swing = st.slider("Price, procurement and volume variation (%)", 0, 50, 10) / 100
+    comparisons, cash_flows = scenario_comparison(inputs, swing, adjustments=overrides)
+    st.session_state["saved_launch_fields"].update(
+        {key: value for key, value in st.session_state.items() if key.startswith("launch_")}
+    )
     st.plotly_chart(px.line(pd.DataFrame(cash_flows), x="Year", y="Cumulative INR", color="Scenario",
                             markers=True, render_mode="svg", color_discrete_map=SCENARIO_COLORS,
                             title="Five-year cumulative cash flow"))
-    st.dataframe(comparisons, hide_index=True)
+    business_table(comparisons, hide_index=True)
     csv_download("Download scenario cash flows CSV", pd.DataFrame(cash_flows), "storageiq-scenario-cash-flows.csv")
     with st.expander("Base case annual cash flow"):
-        st.dataframe(result["years"], hide_index=True)
-    with st.expander("Unit economics and sensitivity"):
+        business_table(result["years"], hide_index=True)
+    with st.expander("Unit economics and sensitivity", expanded=True):
         unit_costs = pd.DataFrame([
             ("Net selling price", result["net_price"]), ("Landed COGS", result["landed"]),
             ("Marketplace / channel fee", result["channel_cost"]), ("Warranty reserve", result["warranty_cost"]),
             ("Logistics", inputs.logistics), ("Marketing", inputs.marketing),
             ("Contribution after variable costs", result["contribution"]),
         ], columns=["Item", "INR per unit"])
-        st.dataframe(unit_costs, hide_index=True)
+        business_table(unit_costs, hide_index=True)
         st.caption("Sensitivity varies one assumption at a time by ±10%.")
         stress = pd.DataFrame(sensitivity(inputs))
-        st.dataframe(stress, hide_index=True)
+        stress["Input"] = stress["Input"].map({"selling_price": "Selling price", "procurement": "Procurement",
+                                                "monthly_units": "Monthly sales volume"})
+        stress["Adjustment"] = stress["Change"].map(lambda value: f"{value:+.0%}")
+        stress["Profit change (INR)"] = stress["Monthly operating profit INR"] - result["operating_monthly"]
+        st.plotly_chart(px.bar(stress, x="Profit change (INR)", y="Input", color="Adjustment", barmode="group",
+                               color_discrete_map={"-10%": "#FC9C75", "+10%": "#61D8BF"},
+                               title="Sensitivity of monthly operating profit"))
+        business_table(stress.drop(columns="Change"), hide_index=True)
         csv_download("Download sensitivity CSV", stress, "storageiq-launch-sensitivity.csv")
     st.session_state["saved_launch_result"] = ((inputs, result), capacity, tier)
+    st.session_state["saved_launch_illustrative"] = bool(st.session_state.get("launch_illustrative"))
 
 
 def strategy(scenario, comparable, capacity, prices=None):
@@ -553,7 +644,22 @@ def strategy(scenario, comparable, capacity, prices=None):
             st.write(f"Benchmark {priority:,} GB first. It has the most SKUs with recorded retail prices "
                      f"under the current filters ({coverage.loc[priority]}). Validate current stock before pricing.")
 
-    st.caption("Customer and channel hypotheses require primary research. Test creator and mobile-work use cases, evaluate marketplace and specialist channels, and request documented quotes from authorized distributors.")
+    st.subheader("Positioning and channel hypotheses")
+    st.markdown(
+        "- **Creators and mobile editors:** Test a compact 1 TB drive for moving project files in the field. "
+        "Validate sustained transfer speeds, compatibility and thermal behavior.\n"
+        "- **Students and mobile professionals:** Test reliable backup and cross-device use at a clear "
+        "warranty and price point.\n"
+        "- **Channel:** Use a marketplace pilot to measure conversion, acquisition cost and returns. "
+        "Use specialist retail partners to test hands-on education and warranty support."
+    )
+    st.caption("These are customer and channel hypotheses to test.")
+    with st.expander("Phased validation plan", expanded=True):
+        st.markdown(
+            "1. **Verify supply and price.** Compare current, in-stock offers and request written landed-cost, lead-time and warranty terms.\n"
+            "2. **Test paid demand.** Run a limited launch with a small SKU mix. Measure conversion, acquisition cost and returns.\n"
+            "3. **Review the investment.** Update the downside and base cases with pilot results before committing inventory."
+        )
     if scenario is None:
         st.info("Recommendation: run a validation pilot before committing inventory. Enter launch assumptions to test the financial conditions.")
         st.write("Investment evidence required: comparable in-stock GST-inclusive prices from independent retailers, "
@@ -561,6 +667,8 @@ def strategy(scenario, comparable, capacity, prices=None):
                  "conversion, returns, and customer acquisition cost.")
         return
     inputs, result = scenario
+    if st.session_state.get("saved_launch_illustrative"):
+        st.warning("The saved launch case uses hypothetical inputs. Use it to explore economics before making a decision.")
     if result["contribution"] <= 0 or result["operating_monthly"] < 0:
         st.warning("No-go under the current assumptions. Positive contribution and nonnegative monthly operating profit are required.")
     elif comparable["retailer"].nunique() < 3 or result["payback_months"] is None or result["payback_months"] > 36:
@@ -590,16 +698,18 @@ def quality(tables, excluded):
         st.subheader("Retail candidate reconciliation")
         st.caption("Review status for the 81 submitted transcriptions. Screenshot prices remain staging evidence.")
         totals = reconciliation["status"].value_counts().rename_axis("Review status").reset_index(name="Candidates")
-        st.dataframe(totals, hide_index=True)
+        business_table(totals, hide_index=True)
         status = st.selectbox("Review status", ["All", *sorted(reconciliation["status"].unique())])
         selected = reconciliation if status == "All" else reconciliation[reconciliation["status"].eq(status)]
         csv_download("Download candidate reconciliation CSV", selected, "retail-master-reconciliation.csv")
+    with st.expander("Future research and evidence gaps"):
+        procurement(tables)
     st.subheader("Source registry")
-    st.dataframe(tables["sources"][["name", "homepage_url"]], hide_index=True)
+    business_table(tables["sources"][["name", "homepage_url"]], hide_index=True)
     st.subheader("Validation and coverage")
     classification = pd.DataFrame(list(audit["linked_fact_classifications"].items()),
                                   columns=["Classification", "Rows with evidence"])
-    st.dataframe(classification, hide_index=True)
+    business_table(classification, hide_index=True)
     missing = pd.DataFrame(
         [(table, field, count) for table, fields in audit["missing"].items() for field, count in fields.items()
          if count and table in {"products", "retail_observations", "search_demand", "trends_region_shares",
@@ -607,12 +717,12 @@ def quality(tables, excluded):
         columns=["Dataset", "Field", "Missing or censored rows"],
     )
     with st.expander("Missing values and detailed checks"):
-        st.dataframe(missing, hide_index=True)
+        business_table(missing, hide_index=True)
         st.json(audit, expanded=False)
     csv_download("Download missing-value audit CSV", missing, "storageiq-missing-values.csv")
     st.caption("URL count checks syntax. The audit retains historical price observations and flags exact repeated payloads without changing production data.")
     if len(excluded):
-        st.dataframe(excluded[["brand", "model", "sku", "source_url"]], hide_index=True)
+        business_table(excluded[["brand", "model", "sku", "source_url"]], hide_index=True)
     runs = tables["refresh_runs"]
     if len(runs):
-        st.dataframe(runs.sort_values("started_at", ascending=False), hide_index=True)
+        business_table(runs.sort_values("started_at", ascending=False), hide_index=True)

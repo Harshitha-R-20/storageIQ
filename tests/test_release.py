@@ -44,7 +44,7 @@ def test_release_navigation_filters_and_scenarios(tmp_path, monkeypatch):
     sections = [
         "Search & Customer Demand", "Geographic Demand Intelligence", "Competitor Intelligence",
         "Product Pricing Tracker", "Market Size & Forecasting", "Launch Economics",
-        "Go-to-Market Strategy", "Supplier & Procurement Analysis", "Sources & Data Quality",
+        "Go-to-Market Strategy", "Sources & Data Quality",
     ]
     for section in sections:
         app.button(key=f"nav_{section}").click().run()
@@ -76,3 +76,37 @@ def test_release_navigation_filters_and_scenarios(tmp_path, monkeypatch):
     assert not app.exception and app.get("plotly_chart")
     app.button(key="nav_Go-to-Market Strategy").click().run()
     assert any("Pilot recommended" in item.value for item in app.info)
+
+
+def test_illustrative_cases_are_editable_and_leave_evidence_intact(tmp_path, monkeypatch):
+    from hashlib import sha256
+
+    db = tmp_path / "illustrative.sqlite3"
+    assert provision_if_missing(db)
+    original = sha256(db.read_bytes()).digest()
+    monkeypatch.setenv("STORAGEIQ_DB_PATH", str(db))
+    app = AppTest.from_file("app.py").run()
+    app.button(key="nav_Market Size & Forecasting").click().run()
+    app.button(key="load_market_example").click().run()
+    assert not app.exception
+    assert app.number_input(key="market_buyers").value == 10_000
+    assert any("Hypothetical" in warning.value for warning in app.warning)
+    app.number_input(key="market_growth_Optimistic").set_value(20.0).run()
+    market = next(table.value for table in app.dataframe if "SOM units" in table.value)
+    assert market.query("Scenario == 'Optimistic' and Year == 2031")["SOM units"].item() == pytest.approx(59.71968)
+
+    app.button(key="nav_Launch Economics").click().run()
+    app.button(key="load_launch_example").click().run()
+    assert not app.exception
+    assert len(app.get("plotly_chart")) == 2
+    assert next(button for button in app.button if button.label == "Load comparable median").disabled
+    app.number_input(key="launch_Conservative_volume").set_value(-50).run()
+    results = next(table.value for table in app.dataframe if "Monthly units" in table.value)
+    assert results.query("Scenario == 'Conservative'")["Monthly units"].item() == 60
+    app.button(key="nav_Go-to-Market Strategy").click().run()
+    assert any("hypothetical" in warning.value for warning in app.warning)
+    app.button(key="nav_Launch Economics").click().run()
+    assert app.number_input(key="launch_Conservative_volume").value == -50
+    next(button for button in app.button if button.label == "Reset scenario").click().run()
+    assert not app.exception and not app.get("plotly_chart")
+    assert sha256(db.read_bytes()).digest() == original

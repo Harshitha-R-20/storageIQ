@@ -9,7 +9,7 @@ from analytics.market import filter_catalog, load_market, product_scope_flags
 from dashboard.style import install_styles, page_heading
 from dashboard.views import (
     competitors, demand, executive, geography, launch, launch_comparables, market_sizing,
-    pricing_tracker, procurement, quality, strategy,
+    pricing_tracker, quality, strategy,
 )
 from database.bootstrap import provision_if_missing
 from database.init_db import database_path, validate_database
@@ -21,7 +21,6 @@ PAGES = {
     "Competitor Intelligence": "Benchmark brand assortment, rated performance and observed retail visibility.",
     "Product Pricing Tracker": "Follow dated listing prices and price per GB for exact manufacturer SKUs.",
     "Market Size & Forecasting": "Review sourced market evidence and model addressable demand under explicit assumptions.",
-    "Supplier & Procurement Analysis": "Review supplier references, product offerings and verified quote coverage.",
     "Launch Economics": "Model costs, contribution, break-even and five-year cash flow.",
     "Go-to-Market Strategy": "Evaluate a launch decision against comparable prices and financial scenarios.",
     "Sources & Data Quality": "Review data provenance, coverage, refresh history and integrity.",
@@ -31,11 +30,13 @@ st.set_page_config(page_title="StorageIQ", layout="wide")
 install_styles()
 st.sidebar.title("StorageIQ")
 st.sidebar.caption("India · Portable SSD market intelligence")
+st.sidebar.caption("Project by Harshitha R.")
 page = st.session_state.get("dashboard_page", "Executive Overview")
+if page not in PAGES:
+    page = "Sources & Data Quality"
 secondary_pages = {
     "Search & Customer Demand": "Geographic Demand Intelligence",
     "Competitor Intelligence": "Product Pricing Tracker",
-    "Go-to-Market Strategy": "Supplier & Procurement Analysis",
 }
 
 
@@ -92,8 +93,6 @@ elif page == "Product Pricing Tracker":
     pricing_tracker(prices, basis)
 elif page == "Market Size & Forecasting":
     market_sizing(tables)
-elif page == "Supplier & Procurement Analysis":
-    procurement(tables)
 elif page == "Launch Economics":
     launch(prices)
 elif page == "Go-to-Market Strategy":

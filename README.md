@@ -1,5 +1,7 @@
 # StorageIQ
 
+Project by **Harshitha R.** · [Live portfolio dashboard](https://storageiq.streamlit.app/)
+
 StorageIQ evaluates whether an Indian portable SSD launch can support a defensible price, contribution margin and cash payback. The app includes executive coverage metrics, search and geographic demand, competitor and exact-SKU pricing views, market scenarios, procurement evidence, launch economics, a decision brief and source quality.
 
 ## Release evidence
@@ -17,6 +19,10 @@ The offers were collected on December 11, 2026. All 30 have unknown GST treatmen
 The release recommendation is a validation pilot before inventory commitment. Obtain current comparable offers, written landed-cost and warranty terms, and paid demand evidence including conversion, CAC and returns. The dashboard keeps search proxies, vendor estimates, and explicitly editable TAM/SAM/SOM and launch assumptions separate from the observed evidence.
 
 See [methodology](docs/methodology.md), [data quality](DATA_AUDIT.md), [candidate reconciliation](data/review/retail_master_disposition.csv), and the [retail collection checklist](RETAIL_MANUAL_CHECKLIST.md).
+
+## Try the planning tools
+
+Choose **Load illustrative scenario** in **Market Size & Forecasting** or **Launch Economics**. The buttons populate hypothetical inputs for demonstration. Edit the market case growth rates or the launch base inputs and downside/upside price, cost and volume changes. The examples produce modeled contribution, break-even, cash flows and sensitivity. They are separate from verified evidence and do not modify SQLite. Supplier evidence gaps are documented under **Sources & Data Quality**.
 
 ## Run locally
 

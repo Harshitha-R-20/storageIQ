@@ -74,17 +74,18 @@ def sensitivity(inputs):
     return rows
 
 
-def scenario_comparison(inputs, swing):
+def scenario_comparison(inputs, swing, *, adjustments=None):
     """Stress base assumptions with equal reverse movements in procurement cost."""
     summary = []
     cash_flows = []
     for name, direction in (("Conservative", -1), ("Base", 0), ("Optimistic", 1)):
         change = swing * direction
+        price, cost, volume = (adjustments or {}).get(name, (change, -change, change))
         case = replace(
             inputs,
-            selling_price=inputs.selling_price * (1 + change),
-            procurement=inputs.procurement * (1 - change),
-            monthly_units=round(inputs.monthly_units * (1 + change)),
+            selling_price=inputs.selling_price * (1 + price),
+            procurement=inputs.procurement * (1 + cost),
+            monthly_units=round(inputs.monthly_units * (1 + volume)),
         )
         result = evaluate(case)
         summary.append({
