@@ -6,7 +6,7 @@ import streamlit as st
 from sqlalchemy.exc import SQLAlchemyError
 
 from analytics.market import filter_catalog, load_market, product_scope_flags
-from dashboard.style import install_styles, page_heading, sidebar_brand
+from dashboard.style import install_styles, page_heading
 from dashboard.views import (
     competitors, demand, executive, geography, launch, launch_comparables, market_sizing,
     pricing_tracker, quality, strategy,
@@ -28,8 +28,7 @@ PAGES = {
 
 st.set_page_config(page_title="StorageIQ", layout="wide")
 install_styles()
-with st.sidebar:
-    sidebar_brand()
+st.sidebar.title("StorageIQ")
 st.sidebar.caption("India · Portable SSD market intelligence")
 st.sidebar.caption("Project by Harshitha R.")
 page = st.session_state.get("dashboard_page", "Executive Overview")
@@ -55,7 +54,7 @@ for name in PAGES:
     if name in secondary_pages and page in {name, secondary_pages[name]}:
         nav_button(st.sidebar, secondary_pages[name])
 
-page_heading(page, PAGES[page], featured=page == "Executive Overview")
+page_heading(page, PAGES[page])
 try:
     path = database_path()
     if "STORAGEIQ_DB_PATH" not in os.environ:

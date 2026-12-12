@@ -13,14 +13,15 @@ from analytics.market import (
 from analytics.demand import aggregate_interest, seasonality
 from collectors.ahrefs import METHODOLOGY as AHREFS_METHODOLOGY
 from collectors.trends import KEYWORD_GROUPS, trends_link
-from dashboard.charts import BRAND_COLORS, HEATMAP_COLORS, SCENARIO_COLORS, SERIES, plotly_chart
 from dashboard.style import business_table, csv_download, kpis
 from database.init_db import ROOT
 from finance.launch import LaunchInputs, evaluate, scenario_comparison, sensitivity
 from forecasting.scenarios import market_projection
 
 UNAVAILABLE = "Unavailable"
-
+BRAND_COLORS = {"HP": "#67AFFF", "Kingston": "#FC9C75", "Samsung": "#61D8BF",
+                "SanDisk": "#D3A6FF", "WD": "#F5CA74"}
+SCENARIO_COLORS = {"Conservative": "#FC9C75", "Base": "#67AFFF", "Optimistic": "#61D8BF"}
 
 
 def rupees(value):
@@ -70,7 +71,7 @@ def executive(products, prices, tables, basis):
         top = by_capacity.sort_values("size", ascending=False).iloc[0]
         st.write(f"**Pricing coverage:** {top['Capacity']} has the most listing observations in this selection "
                  f"({top['size']}). Use it as the first benchmark cohort.")
-        plotly_chart(px.bar(by_capacity, x="Capacity", y="size", color_discrete_sequence=[SERIES[1]],
+        st.plotly_chart(px.bar(by_capacity, x="Capacity", y="size", color_discrete_sequence=["#61D8BF"],
                                title="Sampled retail offers by capacity",
                                labels={"size": "Listing observations"}))
     st.write("**Decision evidence:** Verify current comparables, landed supplier costs and paid demand before setting a launch price.")
@@ -90,7 +91,7 @@ def competitors(products, prices, basis):
     csv_download("Download benchmark CSV", benchmark, "storageiq-brand-benchmark.csv")
     assortment = products.groupby(["brand", "capacity_gb"], as_index=False).size()
     assortment["Capacity"] = assortment["capacity_gb"].map(lambda size: f"{size:,} GB")
-    plotly_chart(px.bar(assortment, x="brand", y="size", color="Capacity",
+    st.plotly_chart(px.bar(assortment, x="brand", y="size", color="Capacity",
                            labels={"brand": "Brand", "size": "Observed SKUs"},
                            title="Catalog assortment by brand and capacity"))
     observed = observed_prices(prices, basis)
@@ -107,7 +108,7 @@ def competitors(products, prices, basis):
     if len(observed):
         observed["capacity"] = observed["capacity_gb"].map(lambda size: f"{size:,} GB")
         capacity_order = [f"{size:,} GB" for size in sorted(observed["capacity_gb"].unique())]
-        plotly_chart(px.box(observed, x="capacity", y="price_inr", color="brand", points="all",
+        st.plotly_chart(px.box(observed, x="capacity", y="price_inr", color="brand", points="all",
                               category_orders={"capacity": capacity_order}, color_discrete_map=BRAND_COLORS,
                               hover_data=["sku", "retailer", "availability"],
                               labels={"price_inr": "Listed price (INR)", "capacity": "Capacity"}))
@@ -124,7 +125,7 @@ def competitors(products, prices, basis):
                                    value_vars=["read_mbps", "write_mbps"], var_name="Speed measure",
                                    value_name="Advertised MB/s").dropna(subset=["Advertised MB/s"])
         if not with_speed.empty:
-            plotly_chart(px.scatter(with_speed, x="Advertised MB/s", y="price_inr", color="brand",
+            st.plotly_chart(px.scatter(with_speed, x="Advertised MB/s", y="price_inr", color="brand",
                                       facet_col="Speed measure", render_mode="svg", color_discrete_map=BRAND_COLORS,
                                       hover_data=["sku", "capacity"]))
         selected_prices = prices[prices["classification"].eq("ACTUAL") & prices["retailer"].isin(included)]
@@ -143,7 +144,7 @@ def competitors(products, prices, basis):
             business_table(flagged, hide_index=True)
     warranties = observed.dropna(subset=["product_warranty_months"])
     if len(warranties):
-        plotly_chart(px.scatter(warranties, x="product_warranty_months", y="price_inr", color="brand", color_discrete_map=BRAND_COLORS,
+        st.plotly_chart(px.scatter(warranties, x="product_warranty_months", y="price_inr", color="brand",
                                    render_mode="svg", hover_data=["sku", "availability"],
                                    labels={"product_warranty_months": "Listed product warranty months",
                                            "price_inr": "Listed INR"}))
@@ -179,19 +180,19 @@ def pricing_tracker(prices, basis):
         return
     observed["capacity"] = observed["capacity_gb"].map(lambda size: f"{size:,} GB")
     st.subheader("Price per GB")
-    plotly_chart(px.box(observed, x="capacity", y="inr_per_gb", color="brand", color_discrete_map=BRAND_COLORS,
+    st.plotly_chart(px.box(observed, x="capacity", y="inr_per_gb", color="brand",
                           labels={"inr_per_gb": "Listed INR per GB", "capacity": "Capacity"}))
     st.subheader("Retail price tracker")
     options = sorted(observed["sku"].unique())
     sku = st.selectbox("Exact SKU", options)
     history = observed[observed["sku"].eq(sku)].sort_values("collected_on")
     if history["collected_on"].nunique() == 1:
-        plotly_chart(px.scatter(history, x="retailer", y="price_inr", color="availability", render_mode="svg",
+        st.plotly_chart(px.scatter(history, x="retailer", y="price_inr", color="availability", render_mode="svg",
                                     hover_data=["seller", "collected_on", "gst_basis", "inr_per_gb"],
                                     labels={"price_inr": "Listed INR", "retailer": "Retailer"}))
     else:
         history = history.assign(listing=history["retailer"] + " · " + history["seller"])
-        plotly_chart(px.line(history, x="collected_on", y="price_inr", color="listing", markers=True,
+        st.plotly_chart(px.line(history, x="collected_on", y="price_inr", color="listing", markers=True,
                                 render_mode="svg", hover_data=["availability", "gst_basis"],
                                 labels={"price_inr": "Listed INR", "collected_on": "Collection date"}))
     business_table(history[["retailer", "seller", "collected_on", "price_inr", "inr_per_gb", "availability",
@@ -231,14 +232,14 @@ def timeline(frame):
     if aggregated.empty:
         st.info("No measured index values fall within the selected reporting years.")
         return
-    plotly_chart(px.line(aggregated, x="period", y="interest", color="term", line_dash="term", markers=True, render_mode="svg",
+    st.plotly_chart(px.line(aggregated, x="period", y="interest", color="term", markers=True, render_mode="svg",
                             range_y=[0, 100], hover_data=["observed_days"]), key="trends_timeline")
     st.caption("PROXY · Day-weighted averages of the original relative index within each period. Partial periods remain partial. Missing or censored cells are excluded.")
     st.subheader("Seasonal demand")
     seasonal = seasonality(aggregate_interest(series, "M"))
     seasonal = seasonal[seasonal["covered_years"].ge(2)]
     if len(seasonal):
-        plotly_chart(px.line(seasonal, x="month", y="interest", color="term", line_dash="term", markers=True, render_mode="svg",
+        st.plotly_chart(px.line(seasonal, x="month", y="interest", color="term", markers=True, render_mode="svg",
                                 range_y=[0, 100], hover_data=["covered_years"]), key="trends_seasonal")
         st.caption("Calendar-month averages require at least two month-year values, each covering at least 80% of days.")
     else:
@@ -246,7 +247,7 @@ def timeline(frame):
     st.subheader("Capacity-wise search interest")
     capacity = aggregated[aggregated["term"].str.contains(r"\b\d+\s*(?:tb|gb)\b", case=False)]
     if len(capacity):
-        plotly_chart(px.line(capacity, x="period", y="interest", color="term", line_dash="term", markers=True, render_mode="svg",
+        st.plotly_chart(px.line(capacity, x="period", y="interest", color="term", markers=True, render_mode="svg",
                                 range_y=[0, 100], hover_data=["observed_days"]), key="trends_capacity")
     else:
         st.info("Select a capacity keyword from the same comparison export.")
@@ -266,7 +267,7 @@ def regional(frame, share=False):
         st.info("Geographical readings are unavailable for this selection.")
         return
     label = "Share within comparison (%)" if share else "Relative interest (0–100)"
-    plotly_chart(px.imshow(chart, aspect="auto", zmin=0, zmax=100, color_continuous_scale=HEATMAP_COLORS,
+    st.plotly_chart(px.imshow(chart, aspect="auto", zmin=0, zmax=100,
                               height=max(450, 24 * len(chart)), labels={"color": label}),
                     key="trends_share_map" if share else "trends_index_map")
     st.caption("PROXY · Each state percentage is a share within the comparison basket." if share else
@@ -290,11 +291,11 @@ def ahrefs_panel(rows):
         st.info("No Ahrefs observations match these filters.")
         return
     counts = subset.groupby("threshold").size().rename("Keyword observations").reset_index()
-    plotly_chart(px.bar(counts, x="threshold", y="Keyword observations",
+    st.plotly_chart(px.bar(counts, x="threshold", y="Keyword observations",
                            category_orders={"threshold": order}), key="ahrefs_thresholds")
     capacities = subset.assign(capacity=subset["capacity"].replace("", "Unspecified").str.split("; ")).explode("capacity")
     counts = capacities.groupby(["capacity", "threshold"]).size().rename("Tagged observations").reset_index()
-    plotly_chart(px.bar(counts, x="capacity", y="Tagged observations", color="threshold",
+    st.plotly_chart(px.bar(counts, x="capacity", y="Tagged observations", color="threshold",
                            category_orders={"threshold": order}), key="ahrefs_capacity")
     st.caption("A query can carry more than one capacity tag.")
     business_table(subset[["keyword", "threshold", "difficulty", "seed_keywords", "capacity", "brand", "model",
@@ -457,7 +458,7 @@ def market_sizing(tables):
     import plotly.express as px
 
     forecast = pd.DataFrame(projections)
-    plotly_chart(px.line(forecast, x="Year", y="SOM units", color="Scenario", line_dash="Scenario", markers=True,
+    st.plotly_chart(px.line(forecast, x="Year", y="SOM units", color="Scenario", markers=True,
                             render_mode="svg", color_discrete_map=SCENARIO_COLORS,
                             title="Attainable units under each planning scenario"))
     st.caption("FORECAST from assumptions. Projections do not establish historical sales or revenue.")
@@ -604,7 +605,7 @@ def launch(prices):
     st.session_state["saved_launch_fields"].update(
         {key: value for key, value in st.session_state.items() if key.startswith("launch_")}
     )
-    plotly_chart(px.line(pd.DataFrame(cash_flows), x="Year", y="Cumulative INR", color="Scenario", line_dash="Scenario",
+    st.plotly_chart(px.line(pd.DataFrame(cash_flows), x="Year", y="Cumulative INR", color="Scenario",
                             markers=True, render_mode="svg", color_discrete_map=SCENARIO_COLORS,
                             title="Five-year cumulative cash flow"))
     business_table(comparisons, hide_index=True)
@@ -625,8 +626,8 @@ def launch(prices):
                                                 "monthly_units": "Monthly sales volume"})
         stress["Adjustment"] = stress["Change"].map(lambda value: f"{value:+.0%}")
         stress["Profit change (INR)"] = stress["Monthly operating profit INR"] - result["operating_monthly"]
-        plotly_chart(px.bar(stress, x="Profit change (INR)", y="Input", color="Adjustment", barmode="group",
-                               color_discrete_map={"-10%": SERIES[2], "+10%": SERIES[0]},
+        st.plotly_chart(px.bar(stress, x="Profit change (INR)", y="Input", color="Adjustment", barmode="group",
+                               color_discrete_map={"-10%": "#FC9C75", "+10%": "#61D8BF"},
                                title="Sensitivity of monthly operating profit"))
         business_table(stress.drop(columns="Change"), hide_index=True)
         csv_download("Download sensitivity CSV", stress, "storageiq-launch-sensitivity.csv")
